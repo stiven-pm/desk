@@ -4,7 +4,7 @@ import { ConversationDO, DeskCodemodeHost } from "@chatbot/runtime";
 import { processIngestJob, type IngestQueueMessage } from "./lib/ingest";
 import { periodStartIso } from "./lib/http";
 import { purgeExpiredConversations } from "./lib/log-purge";
-import { closeIdleAutomatedConversations } from "./lib/public-conversation";
+import { closeIdleAutomatedConversations, warnIdleWhatsAppConversations } from "./lib/public-conversation";
 import { proxyPublicConversationWebSocket } from "./lib/public-websocket";
 import { processEnterpriseShellQueue } from "./lib/enterprise-shell-worker";
 import { syncBuiltinIntegrationTemplates } from "./lib/builtin-integrations";
@@ -63,7 +63,18 @@ export default {
   },
 
   async scheduled(event: ScheduledEvent, env: Env): Promise<void> {
+    if (event.cron === "*/1 * * * *") {
+      const warned = await warnIdleWhatsAppConversations(env);
+      if (warned.sent > 0) {
+        console.log(JSON.stringify({ event: "visitor_idle_warning", count: warned.sent }));
+      }
+    }
     if (event.cron === "0 * * * *") {
+      const { syncJcflowPendingInvoices } = await import("./lib/jcflow-invoice");
+      const jcflowUpdated = await syncJcflowPendingInvoices(env);
+      if (jcflowUpdated > 0) {
+        console.log(JSON.stringify({ event: "jcflow_invoice_status_synced", count: jcflowUpdated }));
+      }
       const shellJobs = await processEnterpriseShellQueue(env);
       if (shellJobs > 0) {
         console.log(JSON.stringify({ event: "enterprise_shell_ready", count: shellJobs }));

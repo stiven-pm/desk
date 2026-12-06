@@ -23,13 +23,11 @@ import {
   checkoutSuccessUrl,
   createCreemCheckout,
   resolveCreemProductId,
-  resolveCreemWalletProductId,
 } from "../lib/creem";
 import {
   syncPaidCheckoutToPending,
   type PendingPaymentRow,
 } from "../lib/fulfill-payment";
-import { WALLET_CREDIT_PACKS, type WalletPackId } from "@chatbot/domain";
 import { persistDefaultApiKeys } from "./auth";
 import { generateApiKey } from "../lib/keys";
 import { invalidateBotCache } from "../lib/tenant-cache";
@@ -108,14 +106,12 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
     const isDowngrade = targetPrice < currentPrice;
 
     const warnings: string[] = [];
-    if (usage.messagesCount > targetLimits.monthlyMessages) {
+    if (
+      targetLimits.monthlyMessages > 0 &&
+      usage.messagesCount > targetLimits.monthlyMessages
+    ) {
       warnings.push(
         `Mensajes este mes (${usage.messagesCount}) superan el tope del plan nuevo (${targetLimits.monthlyMessages}).`,
-      );
-    }
-    if (usage.aiCreditsUsed > targetLimits.monthlyAiCredits) {
-      warnings.push(
-        `Créditos usados (${usage.aiCreditsUsed}) superan el cupo del plan nuevo (${targetLimits.monthlyAiCredits}).`,
       );
     }
     if (seats.total > targetLimits.maxSeats) {
@@ -134,18 +130,6 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
       warnings,
       limits: [
         {
-          key: "monthlyMessages",
-          label: "Mensajes de clientes / mes",
-          current: currentLimits.monthlyMessages,
-          target: targetLimits.monthlyMessages,
-        },
-        {
-          key: "monthlyAiCredits",
-          label: "Créditos de procesamiento / mes",
-          current: currentLimits.monthlyAiCredits,
-          target: targetLimits.monthlyAiCredits,
-        },
-        {
           key: "maxSeats",
           label: "Usuarios del panel",
           current: currentLimits.maxSeats,
@@ -154,7 +138,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
       ],
       billingNote:
         isDowngrade
-          ? "Revisa el ajuste de facturación y créditos no consumidos en el checkout o con soporte Rekov antes de confirmar."
+          ? "Revisa el ajuste de facturación en el checkout antes de confirmar."
           : null,
     });
   });
@@ -472,20 +456,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
   app.get("/v1/admin/billing/wallet", async (c) => {
     const auth = await requireUser(c.req.raw, c.env);
     if ("response" in auth) return auth.response;
-    const org = await c.env.DB.prepare(`SELECT plan_slug FROM orgs WHERE id = ?`)
-      .bind(auth.user.orgId)
-      .first<{ plan_slug: string }>();
-    const planSlug = planFromSlug(org?.plan_slug ?? "starter");
-    const { getUsageWithWallet } = await import("../lib/usage");
-    const { WALLET_CREDIT_PACKS } = await import("@chatbot/domain");
-    const data = await getUsageWithWallet(c.env, auth.user.orgId!, planSlug);
-    return json({
-      balanceCredits: data.wallet,
-      meteredCredits: data.metered,
-      usage: data.usage,
-      limits: data.limits,
-      packs: WALLET_CREDIT_PACKS,
-    });
+    return apiError("ai_credit_billing_removed", 410);
   });
 
   app.post("/v1/admin/billing/checkout", async (c) => {
@@ -533,59 +504,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
   app.post("/v1/admin/billing/wallet/checkout", async (c) => {
     const auth = await requireUser(c.req.raw, c.env);
     if ("response" in auth) return auth.response;
-    const body = (await c.req.json()) as { pack?: string };
-    const pack = body.pack as WalletPackId;
-    if (!pack || !(pack in WALLET_CREDIT_PACKS)) {
-      return apiError("invalid_pack", 400);
-    }
-
-    const org = await c.env.DB.prepare(`SELECT status, plan_slug FROM orgs WHERE id = ?`)
-      .bind(auth.user.orgId)
-      .first<{ status: string; plan_slug: string }>();
-    if (org?.status !== "active") {
-      return apiError("subscription_required", 402);
-    }
-
-    const productId = resolveCreemWalletProductId(c.env, pack);
-    if (!productId) return apiError("billing_not_configured", 503);
-
-    const reference = `DESK-W-${randomId().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
-    let checkout;
-    try {
-      checkout = await createCreemCheckout(c.env, {
-        productId,
-        requestId: reference,
-        successUrl: checkoutSuccessUrl(
-          c.env,
-          `/billing/success?ref=${encodeURIComponent(reference)}&kind=wallet`,
-        ),
-        customerEmail: auth.user.email,
-      });
-    } catch (e) {
-      console.error("desk_wallet_checkout_failed", e);
-      return apiError("checkout_unavailable", 503);
-    }
-
-    await c.env.DB.prepare(
-      `INSERT INTO pending_payments (id, org_id, creem_checkout_id, plan_slug, reference, payment_kind, wallet_pack)
-       VALUES (?, ?, ?, ?, ?, 'wallet', ?)`,
-    )
-      .bind(
-        randomId(),
-        auth.user.orgId,
-        checkout.id,
-        org!.plan_slug,
-        reference,
-        pack,
-      )
-      .run();
-
-    return json({
-      checkoutId: checkout.id,
-      url: checkout.checkout_url,
-      reference,
-      pack,
-    });
+    return apiError("ai_credit_billing_removed", 410);
   });
 
   app.get("/v1/admin/billing/payment-status", async (c) => {

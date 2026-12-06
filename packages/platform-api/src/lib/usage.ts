@@ -36,7 +36,10 @@ export async function assertWithinUsage(
 ): Promise<{ ok: true } | { ok: false; code: string }> {
   const limits = PLAN_LIMITS[planFromSlug(planSlug)];
   const usage = await getUsage(env, orgId);
-  if (usage.messagesCount + (delta.messages ?? 0) > limits.monthlyMessages) {
+  if (
+    limits.monthlyMessages > 0 &&
+    usage.messagesCount + (delta.messages ?? 0) > limits.monthlyMessages
+  ) {
     return { ok: false, code: "usage_messages_exceeded" };
   }
   const rag = delta.messages ? RAG_METERING_CREDITS_PER_MESSAGE : 0;

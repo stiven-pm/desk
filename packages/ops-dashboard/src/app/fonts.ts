@@ -1,8 +1,2 @@
-import { IBM_Plex_Sans } from "next/font/google";
-
-export const fontOps = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-ops",
-  display: "swap",
-});
+// Ops uses the self-hosted DM Sans and Space Grotesk files from the control
+// dashboard design. Local fonts avoid runtime dependence on Google Fonts.

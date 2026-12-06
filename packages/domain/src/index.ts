@@ -1,4 +1,5 @@
 export * from "./plans";
+export * from "./jcflow-documents";
 export * from "./member-access";
 export * from "./runtime-limits";
 export * from "./conversation-state";
@@ -7,6 +8,7 @@ export * from "./economics";
 export * from "./usage-metering";
 export * from "./schemas";
 export * from "./marketing";
+export * from "./marketing-guide";
 export * from "./public-buyer-faq";
 export * from "./visitor-session";
 export * from "./pending-prompt";

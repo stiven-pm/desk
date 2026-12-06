@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useNativeInventory } from "@/lib/use-native-inventory";
+import { DashboardShell } from "@/components/shell";
+import { DashboardPageHeader } from "@/components/dashboard-page-header";
 
 const PAGE_SIZE = 25;
 
@@ -37,6 +40,8 @@ function formatCop(cents: number, currency: string): string {
 }
 
 export default function ProductsPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const { refresh: refreshInventory } = useNativeInventory();
   const [products, setProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
@@ -83,6 +88,23 @@ export default function ProductsPage() {
       setError(e instanceof Error ? e.message : "Error al cargar"),
     );
   }, [load]);
+
+  useEffect(() => {
+    const token = searchParams.get("catalog_token")?.trim();
+    if (!token) return;
+    void (async () => {
+      try {
+        await api<{ ok: boolean }>("/v1/admin/magic-catalog/validate", {
+          method: "POST",
+          body: JSON.stringify({ token }),
+        });
+      } catch {
+        setError("Enlace de catálogo inválido o vencido.");
+      } finally {
+        router.replace("/dashboard/products", { scroll: false });
+      }
+    })();
+  }, [searchParams, router]);
 
   function resetForm() {
     setName("");
@@ -199,14 +221,12 @@ export default function ProductsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
-      <div className="flex items-center gap-3">
-        <h1 className="shrink-0 text-xl font-semibold">Catálogo</h1>
-        <p className="hidden shrink-0 text-xs text-[var(--muted)] sm:block">
-          {total} producto{total === 1 ? "" : "s"}
-          {total > PAGE_SIZE ? ` · ${page}/${pageCount}` : ""}
-        </p>
-        <div className="relative ml-auto w-full min-w-0 max-w-[280px] sm:max-w-xs md:max-w-sm">
+    <DashboardShell>
+      <DashboardPageHeader
+        title="Catálogo"
+        meta={`${total} producto${total === 1 ? "" : "s"}${total > PAGE_SIZE ? ` · página ${page}/${pageCount}` : ""}`}
+      >
+        <div className="relative w-full min-w-[12rem] sm:w-64 md:w-72">
           <svg
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
             viewBox="0 0 24 24"
@@ -227,14 +247,11 @@ export default function ProductsPage() {
             className="w-full rounded-md border border-[var(--border)] bg-[var(--card)] py-2 pl-9 pr-3 text-sm outline-none focus:border-[var(--foreground)]/30"
           />
         </div>
-      </div>
+      </DashboardPageHeader>
 
-      <div className="mt-5 grid gap-6 md:grid-cols-[minmax(320px,420px)_minmax(0,1fr)] md:items-start md:gap-6 lg:gap-8">
-        <aside className="lg:sticky lg:top-4">
-          <form
-            onSubmit={(e) => void saveProduct(e)}
-            className="space-y-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm"
-          >
+      <div className="grid gap-8 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)] xl:items-start">
+        <aside>
+          <form onSubmit={(e) => void saveProduct(e)} className="surface-card space-y-3 p-4">
             <p className="text-sm font-medium">
               {editingId ? "Editar producto" : "Nuevo producto"}
             </p>
@@ -319,11 +336,7 @@ export default function ProductsPage() {
               <span className="font-medium">Personalizable (adiciones)</span>
             </label>
             <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-md bg-[var(--primary)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-              >
+              <button type="submit" disabled={busy} className="btn-primary px-4 py-2 text-sm">
                 {editingId ? "Guardar" : "Publicar"}
               </button>
               {editingId ? (
@@ -353,7 +366,7 @@ export default function ProductsPage() {
                 : "Aún no hay productos."}
             </p>
           ) : (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <ul className="dashboard-product-grid">
               {filteredProducts.map((p) => (
                 <li
                   key={p.id}
@@ -409,7 +422,7 @@ export default function ProductsPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => startEdit(p)}
-                        className="text-[11px] font-medium text-[var(--primary)]"
+                        className="text-[11px] font-semibold text-[var(--signal)]"
                       >
                         Editar
                       </button>
@@ -453,6 +466,6 @@ export default function ProductsPage() {
           )}
         </section>
       </div>
-    </main>
+    </DashboardShell>
   );
 }

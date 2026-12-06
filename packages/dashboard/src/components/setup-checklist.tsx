@@ -93,9 +93,7 @@ export function SetupChecklist({ className = "" }: { className?: string }) {
 
   if (error) {
     return (
-      <section
-        className={`rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5 text-sm ${className}`}
-      >
+      <section className={`surface-card p-5 text-sm ${className}`}>
         <p className="text-[var(--muted)]">No se pudo cargar el checklist.</p>
         <button
           type="button"
@@ -121,9 +119,7 @@ export function SetupChecklist({ className = "" }: { className?: string }) {
   const doneCount = steps.filter((s) => s.done).length;
 
   return (
-    <section
-      className={`rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5 ${className}`}
-    >
+    <section className={`surface-card p-5 ${className}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Checklist</h2>
         <span className="text-xs text-[var(--muted)]">
@@ -134,10 +130,14 @@ export function SetupChecklist({ className = "" }: { className?: string }) {
         {steps.map((s) => (
           <li key={s.label} className="flex items-start gap-2 text-sm">
             <span
-              className={s.done ? "text-green-700" : "text-[var(--muted)]"}
+              className={
+                s.done
+                  ? "inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[var(--success-bg)] text-xs font-bold text-[var(--success)]"
+                  : "inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-xs text-[var(--muted)]"
+              }
               aria-hidden
             >
-              {s.done ? "✓" : "○"}
+              {s.done ? "✓" : "·"}
             </span>
             <Link href={s.href} className="underline-offset-2 hover:underline">
               {s.label}

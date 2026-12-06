@@ -23,7 +23,7 @@ export class DeskCodemodeHost extends WorkerEntrypoint<
     if (!this.toolsPromise) {
       this.toolsPromise = loadBotAgentTools(
         this.env.DB,
-        this.props.botId,
+        this.ctx.props.botId,
         this.env.ENCRYPTION_KEY,
       );
     }
@@ -32,14 +32,14 @@ export class DeskCodemodeHost extends WorkerEntrypoint<
 
   async search(query: string, limit?: number): Promise<string> {
     deskTrace(this.env, "codemode.host_search", {
-      botId: this.props.botId,
+      botId: this.ctx.props.botId,
       query: deskTraceClip(String(query ?? ""), 200),
       limit: limit ?? null,
     });
     const all = await this.tools();
     const out = runDeskSearchIntegrations(all, { query, limit });
     deskTrace(this.env, "codemode.host_search_result", {
-      botId: this.props.botId,
+      botId: this.ctx.props.botId,
       preview: deskTraceClip(out, 500),
     });
     return out;
@@ -47,7 +47,7 @@ export class DeskCodemodeHost extends WorkerEntrypoint<
 
   async call(name: string, args: Record<string, unknown>): Promise<string> {
     deskTrace(this.env, "codemode.host_call", {
-      botId: this.props.botId,
+      botId: this.ctx.props.botId,
       name,
       args: deskTraceClip(JSON.stringify(args ?? {}), 400),
     });
@@ -55,7 +55,7 @@ export class DeskCodemodeHost extends WorkerEntrypoint<
     const toolIndex = new Map(all.map((t) => [t.tool.name, t]));
     const out = await runDeskCallIntegration(toolIndex, { name, arguments: args ?? {} });
     deskTrace(this.env, "codemode.host_call_result", {
-      botId: this.props.botId,
+      botId: this.ctx.props.botId,
       name,
       preview: deskTraceClip(out, 500),
     });

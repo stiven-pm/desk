@@ -27,7 +27,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 async function ensureOpsUser(env: Env, email: string): Promise<OpsUser> {
-  const normalized = email.toLowerCase();
+  const normalized = email.trim().toLowerCase();
   const existing = await env.DB.prepare(
     `SELECT id, email FROM users WHERE email = ?`,
   )
@@ -81,14 +81,31 @@ export async function requireOps(
     };
   }
   const user = await verifySessionToken(token, env.JWT_SECRET);
-  if (!user || user.scope !== "ops") {
+  if (!user) {
     return {
       response: new Response(JSON.stringify({ error: "forbidden" }), {
         status: 403,
       }),
     };
   }
-  return { user: user as OpsUser };
+  if (user.scope === "ops" && user.role === "platform_admin") {
+    return { user: user as OpsUser };
+  }
+  if (user.scope === "tenant" && (await isPlatformAdmin(env, user.id))) {
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        scope: "ops",
+        role: "platform_admin",
+      },
+    };
+  }
+  return {
+    response: new Response(JSON.stringify({ error: "forbidden" }), {
+      status: 403,
+    }),
+  };
 }
 
 /** Ops login: email in OPS_BOOTSTRAP_ADMIN_EMAILS + password === OPS_ADMIN_PASSWORD (Worker secret). */
@@ -100,7 +117,7 @@ export async function opsLogin(
   const configured = env.OPS_BOOTSTRAP_PASSWORD?.trim();
   if (!configured) return null;
 
-  const normalized = email.toLowerCase();
+  const normalized = email.trim().toLowerCase();
   if (!bootstrapEmails(env).has(normalized)) return null;
   if (!constantTimeEqual(password, configured)) return null;
 

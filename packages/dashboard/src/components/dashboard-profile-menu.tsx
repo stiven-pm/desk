@@ -12,7 +12,8 @@ type AccountSummary = {
   org: { name: string } | null;
 };
 
-export function DashboardProfileMenu() {
+export function DashboardProfileMenu({ variant = "light" }: { variant?: "light" | "dark" }) {
+  const dark = variant === "dark";
   const member = useMemberAccess();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -46,12 +47,28 @@ export function DashboardProfileMenu() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex max-w-[10rem] items-center gap-1.5 truncate rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--muted-bg)] sm:max-w-[14rem]"
+        className={[
+          "flex max-w-[10rem] items-center gap-1.5 truncate rounded-md border px-2.5 py-1.5 text-xs font-medium sm:max-w-[14rem]",
+          dark
+            ? "border-[var(--desk-border)] text-[var(--desk-white)] hover:bg-white/10"
+            : "border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted-bg)]",
+        ].join(" ")}
         aria-expanded={open}
         aria-haspopup="menu"
       >
         <span className="truncate">{orgName}</span>
-        <span className="text-[var(--muted)]" aria-hidden>▾</span>
+        <svg
+          className="size-3.5 shrink-0 opacity-70"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.25a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+            clipRule="evenodd"
+          />
+        </svg>
       </button>
       {open ? (
         <div

@@ -48,7 +48,9 @@ npm run desk:ship:prod
 
 Van al **Worker** (`desk-api`), no a la consola del navegador del widget.
 
-1. Pon `DESK_TRACE=1` (y opcional `DESK_LLM_DEBUG=1`) en `.env.production` — el render de wrangler los sube como `[vars]`.
+**Producción:** mantén `DESK_TRACE=0` y `DESK_LLM_DEBUG=0` (desde dic 2026 Cloudflare cobra Observability por GB ingerido; trace/debug en cada turno dispara el contador). Errores de WhatsApp/media van a D1 `whatsapp_delivery_log` y al panel ops por org.
+
+1. Para depurar un incidente corto, pon `DESK_TRACE=1` solo en **test** o temporalmente en prod con `head_sampling_rate` bajo en `wrangler.toml` (plantilla: `0.05`).
 2. Tras deploy, en otra terminal:
 
 ```bash
@@ -58,6 +60,11 @@ npm run desk:tail:prod
 Filtra líneas JSON: `desk_trace`, `desk_llm_ladder`, `desk_agent_turn_rescue`, `desk_llm_attempt`. Cada turno del visitante pasa por el DO de conversación en ese worker.
 
 ## Paridad test ↔ prod
+
+Test se publica en `test.desk.rekov.co` y `*.test.desk.rekov.co`; producción
+usa `desk.rekov.co` y `*.desk.rekov.co`. El panel de control Rekov vive en
+`/dashboard/ops` del dominio principal. Cada empresa recibe la URL de su slug,
+por ejemplo `acme.desk.rekov.co`.
 
 El **mismo artefacto** se despliega en ambos entornos. Validar en test antes de prod:
 

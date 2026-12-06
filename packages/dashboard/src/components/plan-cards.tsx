@@ -22,15 +22,13 @@ export function PlanCards({
         return (
           <article
             key={plan.slug}
-            className={`flex flex-col border bg-[var(--card)] ${
+            className={`flex flex-col bg-[var(--card)] ${
               compact ? "p-4" : "p-6"
             } ${
-              featured && !compact
-                ? "border-[var(--accent)] lg:-mt-2 lg:mb-2 lg:shadow-[0_8px_30px_oklch(0.4_0.08_45/0.12)]"
-                : featured
-                  ? "border-[var(--accent)]"
-                  : "border-[var(--border)]"
-            } rounded-[var(--radius-lg)]`}
+              featured
+                ? "surface-card--accent lg:-mt-1 lg:mb-1 ring-1 ring-[var(--brand-glow)]"
+                : "surface-card"
+            }`}
           >
             {featured && (
               <span className="mb-2 text-xs font-medium text-[var(--accent)]">

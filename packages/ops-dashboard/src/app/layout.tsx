@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { fontOps } from "./fonts";
 
 export const metadata: Metadata = {
   title: "Desk Ops",
@@ -11,7 +10,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" className={fontOps.variable}>
+    <html lang="es">
       <body className="min-h-screen antialiased">{children}</body>
     </html>
   );

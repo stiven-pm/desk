@@ -1,10 +1,10 @@
-import { DESK_CMD_CART, DESK_CMD_CONFIRM_PRICE, DESK_CMD_CONSENT, DESK_CMD_FULFILLMENT_DELIVERY, DESK_CMD_FULFILLMENT_PICKUP, DESK_CMD_HUMAN, DESK_CMD_MENU, DESK_CMD_OFFER_ACCEPT, DESK_CMD_OFFER_DECLINE, DESK_CMD_PAY, deskCmdAdd, deskCmdProduct, deskCmdSetQty } from "./desk-action-commands";
+import { DESK_CMD_CART, DESK_CMD_CONFIRM_PRICE, DESK_CMD_CONSENT, DESK_CMD_FULFILLMENT_DELIVERY, DESK_CMD_FULFILLMENT_PICKUP, DESK_CMD_HUMAN, DESK_CMD_MENU, DESK_CMD_OFFER_ACCEPT, DESK_CMD_OFFER_DECLINE, DESK_CMD_PAY, deskCmdAdd, deskCmdMenuPage, deskCmdProduct, deskCmdSetQty } from "./desk-action-commands";
 import { b64urlDecode, b64urlEncode as b64url } from "./b64url-bytes";
 
 export const DESK_ACTION_PREFIX = "desk.act.v1.";
 
 export type DeskCommand =
-  | { kind: "menu" }
+  | { kind: "menu"; offset?: number }
   | { kind: "cart" }
   | { kind: "pay" }
   | { kind: "consent" }
@@ -38,7 +38,7 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
 export function deskCommandToInternal(cmd: DeskCommand): string {
   switch (cmd.kind) {
     case "menu":
-      return DESK_CMD_MENU;
+      return cmd.offset == null ? DESK_CMD_MENU : deskCmdMenuPage(cmd.offset);
     case "cart":
       return DESK_CMD_CART;
     case "pay":
@@ -69,7 +69,7 @@ export function deskCommandToInternal(cmd: DeskCommand): string {
 export function deskCommandDisplayLabel(cmd: DeskCommand): string {
   switch (cmd.kind) {
     case "menu":
-      return "Menú";
+      return cmd.offset == null ? "Menú" : "Más productos";
     case "cart":
       return "Ver carrito";
     case "pay":
@@ -111,6 +111,10 @@ export function isRawDeskCommand(text: string): boolean {
 export function parseInternalDeskCommand(text: string): DeskCommand | null {
   const t = text.trim();
   if (t === DESK_CMD_MENU) return { kind: "menu" };
+  const menuPage = t.match(/^__desk:menu:page:(\d+)__$/);
+  if (menuPage?.[1]) {
+    return { kind: "menu", offset: Math.min(23, Number(menuPage[1])) };
+  }
   if (t === DESK_CMD_CART) return { kind: "cart" };
   if (t === DESK_CMD_PAY) return { kind: "pay" };
   if (t === DESK_CMD_CONSENT) return { kind: "consent" };
@@ -213,6 +217,13 @@ export async function internalDeskCommandToToken(
 ): Promise<string | null> {
   const t = commandText.trim();
   if (t === DESK_CMD_MENU) return signDeskAction(secret, conversationId, { kind: "menu" });
+  const menuPage = t.match(/^__desk:menu:page:(\d+)__$/);
+  if (menuPage?.[1]) {
+    return signDeskAction(secret, conversationId, {
+      kind: "menu",
+      offset: Math.min(23, Number(menuPage[1])),
+    });
+  }
   if (t === DESK_CMD_CART) return signDeskAction(secret, conversationId, { kind: "cart" });
   if (t === DESK_CMD_PAY) return signDeskAction(secret, conversationId, { kind: "pay" });
   if (t === DESK_CMD_CONSENT) return signDeskAction(secret, conversationId, { kind: "consent" });

@@ -1,6 +1,5 @@
 /**
- * Cloudflare Workers AI — sin API keys externas.
- * Modelos por defecto: GLM-5.3-Flash (chat) + BGE-M3 (embeddings).
+ * Tenant configured chat providers with the legacy Workers AI fallback during migration.
  */
 
 import { CHAT_DEFAULT_MAX_TOKENS } from "@chatbot/domain";
@@ -10,23 +9,34 @@ import {
   deskTraceMessagesSummary,
   deskTraceToolNames,
 } from "./desk-trace";
+import {
+  deskDebugD1Enabled,
+  deskLogToD1,
+  deskShouldConsoleLog,
+  type DeskLogSinkEnv,
+} from "./desk-log-sink";
 
 export const DEFAULT_LLM_TIMEOUT_MS = 45_000;
 
 export const DEFAULT_WORKERS_AI_CHAT_MODEL =
-  "@cf/zai-org/glm-5.3-flash";
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 export const DEFAULT_WORKERS_AI_EMBEDDING_MODEL = "@cf/baai/bge-m3";
 /** Dimensión densa de BGE-M3 en Workers AI */
 export const DEFAULT_EMBEDDING_DIMENSIONS = 1024;
 
 export type LlmAttemptLogContext = {
+  orgId?: string;
   botId?: string;
   conversationId?: string;
   ladderStep?: number;
 };
 
-export type LlmEnv = {
+export type LlmEnv = DeskLogSinkEnv & {
   AI?: Ai;
+  /** Per-organization provider settings, loaded and decrypted by the caller. */
+  LLM_PROVIDER?: "openai" | "anthropic" | "gemini" | "openai_compatible";
+  LLM_API_KEY?: string;
+  LLM_BASE_URL?: string;
   WORKERS_AI_CHAT_MODEL?: string;
   WORKERS_AI_EMBEDDING_MODEL?: string;
   LLM_CHAT_MODEL?: string;
@@ -58,6 +68,7 @@ export function llmStreamingEnabled(env: LlmEnv): boolean {
 }
 
 export function resolveChatModel(env: LlmEnv): string {
+  if (env.LLM_API_KEY && env.LLM_CHAT_MODEL?.trim()) return env.LLM_CHAT_MODEL.trim();
   return (
     env.WORKERS_AI_CHAT_MODEL?.trim() ||
     env.LLM_CHAT_MODEL?.trim() ||
@@ -83,7 +94,83 @@ function aiOptions(env: LlmEnv): AiOptions {
 }
 
 function workersAiConfigured(env: LlmEnv): boolean {
-  return Boolean(env.AI);
+  return Boolean(env.LLM_API_KEY || env.AI);
+}
+
+function providerUrl(env: LlmEnv, path: string): string {
+  const base = env.LLM_BASE_URL?.trim().replace(/\/+$/, "");
+  if (env.LLM_PROVIDER === "gemini") {
+    return `https://generativelanguage.googleapis.com/v1beta/openai/${path}`;
+  }
+  if (env.LLM_PROVIDER === "anthropic") return `https://api.anthropic.com/v1/messages`;
+  const root = base || "https://api.openai.com/v1";
+  const parsed = new URL(root);
+  const host = parsed.hostname.toLowerCase();
+  const privateHost = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+    host === "::1" || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.") ||
+    host === "169.254.169.254" || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host.startsWith("fc") || host.startsWith("fe80:");
+  if (parsed.protocol !== "https:" || privateHost || parsed.username || parsed.password) {
+    throw new Error("Invalid AI provider URL");
+  }
+  return `${parsed.toString().replace(/\/+$/, "")}/${path}`;
+}
+
+class ProviderHttpError extends Error {
+  constructor(readonly status: number, readonly providerCode?: string) {
+    super(`AI provider HTTP ${status}${providerCode ? ` (${providerCode})` : ""}`);
+  }
+}
+
+function providerErrorCode(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const error = (body as Record<string, unknown>).error;
+  if (!error || typeof error !== "object") return undefined;
+  const obj = error as Record<string, unknown>;
+  const value = obj.status ?? obj.code ?? obj.type;
+  if (typeof value !== "string") return undefined;
+  const safe = value.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 80);
+  return safe || undefined;
+}
+
+function toAnthropicMessages(messages: LlmChatMessage[]) {
+  const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
+  const mapped = messages.filter((m) => m.role !== "system").map((m) => {
+    if (m.role === "tool") return { role: "user", content: [{ type: "tool_result", tool_use_id: m.tool_call_id, content: m.content }] };
+    if (m.role === "assistant" && m.tool_calls?.length) return { role: "assistant", content: m.tool_calls.map((t) => ({ type: "tool_use", id: t.id, name: t.function.name, input: JSON.parse(t.function.arguments || "{}") })) };
+    return { role: m.role === "assistant" ? "assistant" : "user", content: m.content };
+  });
+  return { system, messages: mapped };
+}
+
+async function providerChat(env: LlmEnv, model: string, body: Record<string, unknown>): Promise<unknown> {
+  const isAnthropic = env.LLM_PROVIDER === "anthropic";
+  let payload: Record<string, unknown> = { ...body, model };
+  if (isAnthropic) {
+    const messages = (body.messages as LlmChatMessage[]).map((m) => ({ ...m }));
+    const mapped = toAnthropicMessages(messages);
+    payload = { model, system: mapped.system, messages: mapped.messages, max_tokens: body.max_tokens ?? CHAT_DEFAULT_MAX_TOKENS };
+    const tools = body.tools as Array<{ function?: { name: string; description?: string; parameters?: unknown } }> | undefined;
+    if (tools?.length) payload.tools = tools.map((t) => ({ name: t.function?.name, description: t.function?.description, input_schema: t.function?.parameters }));
+  }
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (isAnthropic) {
+    headers["x-api-key"] = env.LLM_API_KEY!;
+    headers["anthropic-version"] = "2023-06-01";
+  } else headers.authorization = `Bearer ${env.LLM_API_KEY}`;
+  const response = await fetch(providerUrl(env, "chat/completions"), {
+    method: "POST", headers, body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(resolveLlmTimeoutMs(env)),
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null) as unknown;
+    throw new ProviderHttpError(response.status, providerErrorCode(errorBody));
+  }
+    const raw = await response.json() as Record<string, unknown>;
+  if (!isAnthropic) return raw;
+  const blocks = Array.isArray(raw.content) ? raw.content as Array<Record<string, unknown>> : [];
+  const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("");
+  const calls = blocks.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id, type: "function", function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } }));
+  return { choices: [{ message: { content: text, tool_calls: calls }, finish_reason: raw.stop_reason }], usage: { prompt_tokens: (raw.usage as Record<string, number> | undefined)?.input_tokens ?? 0, completion_tokens: (raw.usage as Record<string, number> | undefined)?.output_tokens ?? 0 } };
 }
 
 /** Reasoning models can burn max_tokens on thinking and return content=null. */
@@ -99,18 +186,6 @@ export function workersAiChatRequestBody(
     body.reasoning_effort = "low";
   }
   return body;
-}
-
-function logWorkersAiError(model: string, err: unknown): void {
-  console.error(
-    JSON.stringify({
-      tag: "desk_llm_ai_error",
-      model,
-      message: err instanceof Error ? err.message : String(err),
-      name: err instanceof Error ? err.name : undefined,
-      at: new Date().toISOString(),
-    }),
-  );
 }
 
 function emptyResponseMeta(out: unknown): {
@@ -138,34 +213,48 @@ function logWorkersAiEmptyResponse(
   ctx?: LlmAttemptLogContext,
 ): void {
   const meta = emptyResponseMeta(out);
-  console.error(
-    JSON.stringify({
-      tag: "desk_llm_empty_response",
-      model,
-      finish_reason: meta.finish_reason,
-      reasoning_chars: meta.reasoning_chars,
-      botId: ctx?.botId,
-      conversationId: ctx?.conversationId,
-      ladderStep: ctx?.ladderStep,
-      at: new Date().toISOString(),
-    }),
-  );
+  const emptyLine = {
+    tag: "desk_llm_empty_response",
+    model,
+    finish_reason: meta.finish_reason,
+    reasoning_chars: meta.reasoning_chars,
+    botId: ctx?.botId,
+    conversationId: ctx?.conversationId,
+    ladderStep: ctx?.ladderStep,
+    at: new Date().toISOString(),
+  };
+  deskLogToD1(env, {
+    code: "llm_empty_response",
+    category: "llm",
+    severity: "warn",
+    summary: `empty response (${model})`,
+    scope: ctx,
+    detail: emptyLine as Record<string, unknown>,
+  });
   if (deskLlmDebugEnabled(env)) {
     const msgs = (body.messages as Array<{ role?: string; content?: string }>) ?? [];
-    console.error(
-      JSON.stringify({
-        tag: "desk_llm_debug",
-        model,
-        toolNames: ((body.tools as Array<{ function?: { name?: string } }>) ?? []).map(
-          (t) => t.function?.name,
-        ),
-        roles: msgs.map((m) => m.role),
-        systemChars: String(msgs[0]?.content ?? "").length,
-        maxTokens: body.max_tokens,
-        rawOut: JSON.stringify(out).slice(0, 4000),
-        requestBody: JSON.stringify(body).slice(0, 60_000),
-      }),
-    );
+    const debugPayload = {
+      tag: "desk_llm_debug",
+      model,
+      toolNames: ((body.tools as Array<{ function?: { name?: string } }>) ?? []).map(
+        (t) => t.function?.name,
+      ),
+      roles: msgs.map((m) => m.role),
+      systemChars: String(msgs[0]?.content ?? "").length,
+      maxTokens: body.max_tokens,
+      rawOut: JSON.stringify(out).slice(0, 4000),
+      requestBody: JSON.stringify(body).slice(0, 60_000),
+    };
+    if (deskDebugD1Enabled(env)) {
+      deskLogToD1(env, {
+        code: "llm_debug",
+        category: "llm",
+        severity: "info",
+        summary: `llm debug ${model}`,
+        scope: ctx,
+        detail: debugPayload as Record<string, unknown>,
+      });
+    }
   }
 }
 
@@ -185,39 +274,52 @@ function logLlmAttempt(
     messages?: LlmChatMessage[];
     llmToolNames?: string[];
     contentPreview?: string;
+    providerStatus?: number;
+    providerCode?: string;
   },
 ): void {
-  console.error(
-    JSON.stringify({
-      tag: "desk_agent_llm_attempt",
-      model,
-      botId: ctx?.botId,
-      conversationId: ctx?.conversationId,
-      ladderStep: ctx?.ladderStep ?? null,
-      durationMs: meta.durationMs,
-      toolCount: meta.toolCount,
-      ok: meta.ok,
-      reason: meta.ok ? null : meta.reason,
-      finishReason: meta.finishReason ?? null,
-      reasoningChars: meta.reasoningChars ?? 0,
-      contentLength: meta.contentLength ?? 0,
-      toolCallNames: meta.toolCallNames ?? [],
-      at: new Date().toISOString(),
-      ...(deskTraceLlmVerbose(env)
-        ? {
-            llmToolNames: meta.llmToolNames ?? [],
-            messageSummary: deskTraceMessagesSummary(meta.messages ?? []),
-            contentPreview: meta.contentPreview ?? "",
-          }
-        : {}),
-    }),
-  );
+  const line = {
+    tag: "desk_agent_llm_attempt",
+    model,
+    botId: ctx?.botId,
+    conversationId: ctx?.conversationId,
+    ladderStep: ctx?.ladderStep ?? null,
+    durationMs: meta.durationMs,
+    toolCount: meta.toolCount,
+    ok: meta.ok,
+    reason: meta.ok ? null : meta.reason,
+    providerStatus: meta.providerStatus ?? null,
+    providerCode: meta.providerCode ?? null,
+    finishReason: meta.finishReason ?? null,
+    reasoningChars: meta.reasoningChars ?? 0,
+    contentLength: meta.contentLength ?? 0,
+    toolCallNames: meta.toolCallNames ?? [],
+    at: new Date().toISOString(),
+    ...(deskTraceLlmVerbose(env)
+      ? {
+          llmToolNames: meta.llmToolNames ?? [],
+          messageSummary: deskTraceMessagesSummary(meta.messages ?? []),
+          contentPreview: meta.contentPreview ?? "",
+        }
+      : {}),
+  };
+  deskLogToD1(env, {
+    code: "llm_attempt",
+    category: "llm",
+    severity: meta.ok ? "info" : "warn",
+    summary: meta.ok
+      ? `${model} ${meta.durationMs}ms`
+      : `${model} failed: ${meta.reason ?? "?"}${meta.providerStatus ? ` HTTP ${meta.providerStatus}` : ""}${meta.providerCode ? ` ${meta.providerCode}` : ""}`,
+    scope: ctx,
+    detail: line as Record<string, unknown>,
+  });
 }
 
 export type LlmChatMessageToolCall = {
   id: string;
   type: "function";
   function: { name: string; arguments: string };
+  extra_content?: { google?: { thought_signature?: string } };
 };
 
 export type LlmChatMessage = {
@@ -228,7 +330,10 @@ export type LlmChatMessage = {
   tool_calls?: LlmChatMessageToolCall[];
 };
 
-function mapMessageForWorkersAi(m: LlmChatMessage): Record<string, unknown> {
+function mapMessageForWorkersAi(
+  m: LlmChatMessage,
+  preserveGeminiThoughtSignature = false,
+): Record<string, unknown> {
   if (m.role === "tool") {
     return {
       role: "tool" as const,
@@ -248,6 +353,9 @@ function mapMessageForWorkersAi(m: LlmChatMessage): Record<string, unknown> {
           name: tc.function.name,
           arguments: tc.function.arguments,
         },
+        ...(preserveGeminiThoughtSignature && tc.extra_content
+          ? { extra_content: tc.extra_content }
+          : {}),
       })),
     };
   }
@@ -258,6 +366,7 @@ export type LlmToolCall = {
   id: string;
   name: string;
   arguments: string;
+  extra_content?: { google?: { thought_signature?: string } };
 };
 
 function llmTraceAttemptFields(
@@ -290,6 +399,8 @@ type ChatOk = {
 type ChatErr = {
   ok: false;
   reason: "not_configured" | "http_error" | "timeout" | "empty_response";
+  providerStatus?: number;
+  providerCode?: string;
 };
 
 /** Workers AI chat models may return `response` or OpenAI-style `choices`. */
@@ -332,6 +443,7 @@ type WorkersAiRawToolCall = {
   function?: { name?: string; arguments?: string };
   name?: string;
   arguments?: string;
+  extra_content?: { google?: { thought_signature?: string } };
 };
 
 function mapWorkersAiRawToolCalls(
@@ -342,6 +454,9 @@ function mapWorkersAiRawToolCalls(
     id: tc.id ?? `call_${i}`,
     name: tc.function?.name ?? tc.name ?? "unknown",
     arguments: tc.function?.arguments ?? tc.arguments ?? "{}",
+    ...(typeof tc.extra_content?.google?.thought_signature === "string"
+      ? { extra_content: { google: { thought_signature: tc.extra_content.google.thought_signature } } }
+      : {}),
   }));
 }
 
@@ -432,25 +547,6 @@ function parseInlineFunctionToolCalls(
     }
   }
   return calls.length ? calls : undefined;
-}
-
-function logToolParsedFromText(
-  ctx: LlmAttemptLogContext | undefined,
-  model: string,
-  toolNames: string[],
-): void {
-  if (!toolNames.length) return;
-  console.error(
-    JSON.stringify({
-      tag: "desk_tool_parsed_from_text",
-      model,
-      botId: ctx?.botId,
-      conversationId: ctx?.conversationId,
-      ladderStep: ctx?.ladderStep ?? null,
-      toolNames,
-      at: new Date().toISOString(),
-    }),
-  );
 }
 
 function filterToolCallsByAllowlist(
@@ -545,6 +641,7 @@ export async function llmChatWithMessages(
       };
     }>;
     maxTokens?: number;
+    model?: string;
     logContext?: LlmAttemptLogContext;
   },
 ): Promise<ChatOk | ChatErr> {
@@ -571,14 +668,17 @@ async function llmChatWithMessagesOnce(
       };
     }>;
     maxTokens?: number;
+    model?: string;
     logContext?: LlmAttemptLogContext;
   },
 ): Promise<ChatOk | ChatErr> {
   if (!workersAiConfigured(env)) return { ok: false, reason: "not_configured" };
 
-  const model = resolveChatModel(env);
+  const model = params.model?.trim() || resolveChatModel(env);
   const started = Date.now();
-  const aiMessages = params.messages.map(mapMessageForWorkersAi);
+  const aiMessages = params.messages.map((message) =>
+    mapMessageForWorkersAi(message, env.LLM_PROVIDER === "gemini"),
+  );
 
   try {
     const body: Record<string, unknown> = {
@@ -590,11 +690,9 @@ async function llmChatWithMessagesOnce(
       body.tool_choice = "auto";
     }
 
-    const out = await env.AI!.run(
-      model,
-      workersAiChatRequestBody(model, body),
-      aiOptions(env),
-    );
+    const out = env.LLM_API_KEY
+      ? await providerChat(env, model, body)
+      : await env.AI!.run(model, workersAiChatRequestBody(model, body), aiOptions(env));
 
     const data = out as { usage?: UsageTags };
 
@@ -609,11 +707,6 @@ async function llmChatWithMessagesOnce(
         allowedToolNames,
       );
       if (parsed?.length) {
-        logToolParsedFromText(
-          params.logContext,
-          model,
-          parsed.map((t) => t.name),
-        );
         toolCalls = parsed;
       }
     }
@@ -665,15 +758,15 @@ async function llmChatWithMessagesOnce(
       });
       return { ok: false, reason: "timeout" };
     }
-    logWorkersAiError(model, e);
     logLlmAttempt(env, params.logContext, model, {
       durationMs,
       toolCount: params.tools?.length ?? 0,
       ok: false,
       reason: "http_error",
+      ...(e instanceof ProviderHttpError ? { providerStatus: e.status, providerCode: e.providerCode } : {}),
       ...llmTraceAttemptFields(env, params),
     });
-    return { ok: false, reason: "http_error" };
+    return { ok: false, reason: "http_error", ...(e instanceof ProviderHttpError ? { providerStatus: e.status, providerCode: e.providerCode } : {}) };
   }
 }
 
@@ -706,17 +799,16 @@ async function llmChatCompletionOnce(
 
   const model = resolveChatModel(env);
   try {
-    const out = await env.AI!.run(
-      model,
-      workersAiChatRequestBody(model, {
+    const body = workersAiChatRequestBody(model, {
         messages: [
           { role: "system", content: params.system },
           { role: "user", content: params.user },
         ],
         max_tokens: params.maxTokens ?? CHAT_DEFAULT_MAX_TOKENS,
-      }),
-      aiOptions(env),
-    );
+      });
+    const out = env.LLM_API_KEY
+      ? await providerChat(env, model, body)
+      : await env.AI!.run(model, body, aiOptions(env));
 
     const data = out as { usage?: UsageTags };
     const content = extractWorkersAiChatText(out);
@@ -740,7 +832,6 @@ async function llmChatCompletionOnce(
     if (e instanceof Error && e.name === "TimeoutError") {
       return { ok: false, reason: "timeout" };
     }
-    logWorkersAiError(model, e);
     return { ok: false, reason: "http_error" };
   }
 }
@@ -856,13 +947,7 @@ async function readWorkersAiStream(
     content,
     opts?.allowedToolNames,
   );
-  if (parsedTools?.length && !toolCalls?.length) {
-    logToolParsedFromText(
-      opts?.logContext,
-      opts?.model ?? "",
-      parsedTools.map((t) => t.name),
-    );
-  } else if (toolCalls?.length) {
+  if (toolCalls?.length) {
     parsedTools = undefined;
   }
   return {
@@ -889,8 +974,16 @@ export async function llmChatWithMessagesStream(
 ): Promise<ChatOk | ChatErr> {
   if (!workersAiConfigured(env)) return { ok: false, reason: "not_configured" };
 
+  if (env.LLM_API_KEY) {
+    const result = await llmChatWithMessages(env, params);
+    if (result.ok) await params.onDelta(result.content);
+    return result;
+  }
+
   const model = resolveChatModel(env);
-  const aiMessages = params.messages.map(mapMessageForWorkersAi);
+  const aiMessages = params.messages.map((message) =>
+    mapMessageForWorkersAi(message),
+  );
 
   try {
     const body: Record<string, unknown> = {
@@ -938,7 +1031,6 @@ export async function llmChatWithMessagesStream(
     if (e instanceof Error && e.name === "TimeoutError") {
       return { ok: false, reason: "timeout" };
     }
-    logWorkersAiError(model, e);
     return { ok: false, reason: "http_error" };
   }
 }
@@ -953,6 +1045,12 @@ export async function llmChatCompletionStream(
   },
 ): Promise<ChatOk | ChatErr> {
   if (!workersAiConfigured(env)) return { ok: false, reason: "not_configured" };
+
+  if (env.LLM_API_KEY) {
+    const result = await llmChatCompletion(env, params);
+    if (result.ok) await params.onDelta(result.content);
+    return result;
+  }
 
   const model = resolveChatModel(env);
   try {
@@ -995,7 +1093,6 @@ export async function llmChatCompletionStream(
     if (e instanceof Error && e.name === "TimeoutError") {
       return { ok: false, reason: "timeout" };
     }
-    logWorkersAiError(model, e);
     return { ok: false, reason: "http_error" };
   }
 }

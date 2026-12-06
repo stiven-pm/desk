@@ -402,8 +402,8 @@ export function CapabilitiesWorkspace() {
           <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5">
             <h2 className="text-sm font-medium">¿Qué es un procedimiento?</h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-              Es una &quot;receta&quot; que el bot sigue en el chat público: pasos para buscar un
-              pedido, escalar a ventas, etc. <strong>No se escriben en código</strong>: en la pestaña{" "}
+              Es una &quot;receta&quot; que el bot sigue en el chat: pasos para buscar un pedido,
+              escalar a ventas, etc. La defines en la pestaña{" "}
               <button
                 type="button"
                 className="underline underline-offset-2"

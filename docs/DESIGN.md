@@ -1,37 +1,29 @@
-# Desk — diseño (anti “AI slop”)
+# Desk — diseño (black / white / signal orange)
 
 ## Registro
 
-- **Brand**: `/`, `/pricing`, `/legal`, `/register` — editorial, cálido, específico.
-- **Product**: `/dashboard`, `/login`, `/chat` — denso, legible, acciones claras.
-- **Ops**: `ops-*` — herramienta interna, sin marketing.
+- **Brand**: `/`, `/pricing`, `/legal`, `/register` — hero oscuro, escena 3D CSS, naranja como acento dominante.
+- **Product**: `/dashboard`, `/login`, `/chat` — mismos tokens; densidad y acciones claras.
+- **Ops**: `ops-*` — herramienta interna.
 
-## Copy
+## Tokens
 
-- Vender **atención al cliente** y **datos del negocio**, no infra (multi-tenant, runtime, mostrador).
-- Estilo Flatbase: titular con beneficio, lista de capacidades, estado “disponible / próximo”.
-- No mencionar proveedores de pago ni nombres de hosting en marketing.
-- `/plataforma` = conexiones (CRM, ERP, API, Excel) y permisos en lenguaje de negocio.
+- `--desk-black` `#090A0C`, `--desk-ink`, `--desk-white` `#FAFAF8`
+- `--signal` / `--primary` `#FF5A1F`, `--signal-2` `#FF8A45`
+- Tipografía: **Space Grotesk** (display) + **DM Sans** (UI)
+- Botones pill naranja; ghost con borde blanco en hero
 
-## Evitar (tells de UI generada)
+## Marketing
 
-- Inter/system-only, hero centrado + 3 cards idénticas, gradiente índigo–morado, eyebrow `REKOV DESK` en tracking, botones pill genéricos, copy “eleva / seamless / powered by AI”, sombras `rounded-2xl` en todo, pricing tres columnas simétricas sin jerarquía.
+- Hero `variant="scene"`: grilla, pill con LED, columna `MarketingHeroScene` (anillos, cubos, tarjeta métricas).
+- Cards con `marketing-card-shape` decorativo.
+- CTA band `marketing-cta-band` sobre fondo ink.
+- Widget **MarketingGuideChat** → `POST /v1/public/marketing-guide` (`@cf/zai-org/glm-4.7-flash`; instrucciones + base de conocimiento en dominio; sin RAG).
 
-## Dirección Desk
+## Evitar
 
-- **Fondo**: papel cálido (neutros con tinte oliva/arena, no azul frío).
-- **Texto**: casi negro cálido, no `#000`.
-- **Acento**: cobre / óxido (`--accent`) para CTA; no morado SaaS.
-- **Tipografía**: Newsreader (titulares) + Figtree (UI). Contraste de escala, tracking negativo solo en display.
-- **Layout**: hero en dos columnas (mensaje + vista previa de chat real en CSS); pasos en lista lateral, no tres tarjetas clones.
+- Azul SaaS genérico, morado índigo, hero centrado sin producto visual.
 
-## Ops
+## Referencia visual
 
-- Panel dividido: franja identidad (oscuro cálido) + formulario en superficie clara.
-- Sin copia de marketing; etiquetas cortas.
-
-## Referencias (Pinterest / sistemas)
-
-- Gestalt (Pinterest): un acento fuerte, neutros cálidos, superficies planas.
-- Páginas tipo Pencil / Portrait (Lapa): tipografía como identidad, poco decorativo.
-- SaaS UI 2026: una métrica o acción dominante, screenshot/producto real, copy concreto.
+- Mock `desk_black_white_orange_3d.html` y assets 3D concept (render o CSS equivalente).

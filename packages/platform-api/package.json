@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --config ../../infra/cloudflare/wrangler.toml --persist-to ../../.wrangler",
-    "build": "tsup",
+    "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

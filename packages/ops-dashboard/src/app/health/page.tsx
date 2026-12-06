@@ -173,12 +173,6 @@ export default function OpsHealthPage() {
               <h2 className="font-medium">Economía (mes en curso)</h2>
               <ul className="mt-3 grid gap-2 text-[var(--ops-muted)] sm:grid-cols-2">
                 <li>
-                  Variable IA (banda ${overview.economics.costBandUsdPer1kCredits}/1k créditos):{" "}
-                  <strong className="text-[var(--ops-ink)]">
-                    ${overview.economics.estimatedVariableCostUsd.toFixed(2)}
-                  </strong>
-                </li>
-                <li>
                   Infra fija planificada:{" "}
                   <strong className="text-[var(--ops-ink)]">
                     ${overview.economics.fixedInfraUsdMonth.toFixed(2)}
@@ -188,12 +182,6 @@ export default function OpsHealthPage() {
                   Comisiones Creem est.:{" "}
                   <strong className="text-[var(--ops-ink)]">
                     ${overview.economics.creemFeesUsdMonth.toFixed(2)}
-                  </strong>
-                </li>
-                <li>
-                  Créditos/msg (media usage_counters):{" "}
-                  <strong className="text-[var(--ops-ink)]">
-                    {overview.economics.usageCreditsPerMessageMonthMean ?? "—"}
                   </strong>
                 </li>
               </ul>
@@ -387,9 +375,6 @@ function QualityPanel({ title, q }: { title: string; q: TurnQuality }) {
         {q.degradedRatePct != null ? ` · Degradados: ${q.degradedRatePct}%` : ""}
       </p>
       <dl className="mt-4 grid grid-cols-3 gap-3 text-xs">
-        <Stat label="Créditos/msg p50" value={fmtNum(q.creditsPerMessage.p50)} />
-        <Stat label="Créditos/msg p95" value={fmtNum(q.creditsPerMessage.p95)} />
-        <Stat label="Media créditos" value={fmtNum(q.creditsPerMessage.mean)} />
         <Stat label="Latencia p50 (ms)" value={fmtNum(q.durationMs.p50)} />
         <Stat label="Latencia p95 (ms)" value={fmtNum(q.durationMs.p95)} />
         <Stat label="Media latencia" value={fmtNum(q.durationMs.mean)} />

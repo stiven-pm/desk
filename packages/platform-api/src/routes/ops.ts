@@ -3,7 +3,7 @@ import type { AppEnv } from "../types";
 import { json, apiError } from "../lib/http";
 import { createOpsToken, opsLogin, requireOps } from "../lib/ops-auth";
 import { provisionOrganization } from "../lib/org-provision";
-import { planFromSlug, WALLET_CREDIT_PACKS, orgTimezoneSchema, resolveOrgTimezone } from "@chatbot/domain";
+import { planFromSlug, orgTimezoneSchema, resolveOrgTimezone } from "@chatbot/domain";
 import {
   fetchOpsOrgMetrics,
   fetchOpsPlatformOverview,
@@ -17,8 +17,7 @@ import {
   getCloudflareBillingForOps,
   syncCloudflareBillingCache,
 } from "../lib/cloudflare-billing";
-import { creditWallet } from "../lib/wallet";
-import { periodStartIso, randomId } from "../lib/http";
+import { periodStartIso } from "../lib/http";
 import {
   assignIntegrationToOrg,
   listOrgDeskIntegrations,
@@ -52,14 +51,11 @@ export function registerOpsRoutes(app: Hono<AppEnv>): void {
     if ("response" in auth) return auth.response;
     const overview = await fetchOpsHealthOverview(c.env);
     return json({
-      ...overview.economics,
+      orgCount: overview.economics.orgCount,
+      activeOrgCount: overview.economics.activeOrgCount,
+      mrrUsd: overview.economics.mrrUsd,
+      messagesMonth: overview.economics.messagesMonth,
       periodStart: periodStartIso(),
-      walletPacks: WALLET_CREDIT_PACKS,
-      turnQuality7d: overview.turnQuality7d,
-      turnQuality24h: overview.turnQuality24h,
-      signals24h: overview.signals24h,
-      signals7d: overview.signals7d,
-      costBands: overview.costBands,
     });
   });
 
@@ -117,7 +113,6 @@ export function registerOpsRoutes(app: Hono<AppEnv>): void {
     return json({
       ...overview,
       periodStart: periodStartIso(),
-      walletPacks: WALLET_CREDIT_PACKS,
     });
   });
 
@@ -135,19 +130,7 @@ export function registerOpsRoutes(app: Hono<AppEnv>): void {
     const orgs = await fetchOpsOrgMetrics(c.env);
     const org = orgs.find((o) => o.id === orgId);
     if (!org) return apiError("not_found", 404);
-    const ledger = await c.env.DB.prepare(
-      `SELECT id, delta_credits, kind, usd_cents, created_at
-       FROM wallet_ledger WHERE org_id = ? ORDER BY created_at DESC LIMIT 20`,
-    )
-      .bind(orgId)
-      .all();
-    const audits = await c.env.DB.prepare(
-      `SELECT tool_name, created_at FROM setup_agent_audit
-       WHERE org_id = ? ORDER BY created_at DESC LIMIT 30`,
-    )
-      .bind(orgId)
-      .all();
-    return json({ org, walletLedger: ledger.results ?? [], setupAudit: audits.results ?? [] });
+    return json({ org });
   });
 
   app.post("/v1/ops/orgs", async (c) => {
@@ -181,29 +164,6 @@ export function registerOpsRoutes(app: Hono<AppEnv>): void {
       botId: result.botId,
       inviteUrl: result.invite.acceptUrl,
     });
-  });
-
-  app.post("/v1/ops/orgs/:orgId/wallet/grant", async (c) => {
-    const auth = await requireOps(c.req.raw, c.env);
-    if ("response" in auth) return auth.response;
-    const body = (await c.req.json()) as {
-      credits?: number;
-      note?: string;
-      kind?: string;
-    };
-    const credits = Number(body.credits);
-    if (!Number.isFinite(credits) || credits <= 0 || credits > 5_000_000) {
-      return apiError("invalid_body", 400);
-    }
-    const kind =
-      body.kind === "service_credit" ? "service_credit" : "ops_grant";
-    await creditWallet(c.env, {
-      orgId: c.req.param("orgId"),
-      credits: Math.floor(credits),
-      kind,
-      meta: { note: body.note ?? "", by: auth.user.email },
-    });
-    return json({ ok: true });
   });
 
   app.get("/v1/ops/integration-definitions", async (c) => {
@@ -252,7 +212,9 @@ export function registerOpsRoutes(app: Hono<AppEnv>): void {
     const auth = await requireOps(c.req.raw, c.env);
     if ("response" in auth) return auth.response;
     const body = (await c.req.json()) as { status?: string };
-    if (!body.status) return apiError("invalid_body", 400);
+    if (body.status !== "active" && body.status !== "suspended") {
+      return apiError("invalid_body", 400);
+    }
     await c.env.DB.prepare(`UPDATE orgs SET status = ? WHERE id = ?`)
       .bind(body.status, c.req.param("orgId"))
       .run();
@@ -270,4 +232,5 @@ export function registerOpsRoutes(app: Hono<AppEnv>): void {
       .run();
     return json({ ok: true, timezone: resolveOrgTimezone(parsed.data) });
   });
+
 }

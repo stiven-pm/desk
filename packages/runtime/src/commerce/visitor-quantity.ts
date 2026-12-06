@@ -1,4 +1,4 @@
-import { NATIVE_COMMERCE_LEAD } from "@chatbot/domain";
+import { NATIVE_COMMERCE_LEAD, type CommerceCart } from "@chatbot/domain";
 import type { NativeProductRow } from "./native-catalog";
 
 export const VISITOR_QTY_MAX = 99;
@@ -102,5 +102,5 @@ export function validateVisitorQuantityForRow(
   row: NativeProductRow,
   quantity: number,
 ): { ok: true; quantity: number } | { ok: false; message: string } {
-  return validateAddQuantityForRow(row, quantity, { lines: [], currency: "USD" }, 0);
+  return validateAddQuantityForRow(row, quantity, { lines: [], currency: "USD", updatedAt: "" }, 0);
 }

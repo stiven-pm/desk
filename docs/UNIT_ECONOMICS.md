@@ -5,7 +5,7 @@
 Fuente de verdad comercial (público): `packages/domain/src/marketing.ts` + `plans.ts`.  
 Fuente de verdad COGS: list price Cloudflare ([Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/), [Vectorize](https://developers.cloudflare.com/vectorize/platform/pricing/)) + `packages/domain/src/economics.ts` (Desk Ops).
 
-Modelo chat prod: **`@cf/zai-org/glm-5.3-flash`** ($0.15/M in, $0.50/M out) + **`@cf/baai/bge-m3`** (~$0.012/M in). Ver `docs/AI.md`.
+Modelo chat prod: **`@cf/deepseek-ai/deepseek-v4.1-flash-1017`** + **`@cf/baai/bge-m3`** (~$0.012/M in). Ver `docs/AI.md` y pricing CF.
 
 ## Planes (USD/mes)
 

@@ -1,34 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import {
-  PLAN_MARKETING,
-  WALLET_CREDIT_PACKS,
-  type PlanSlug,
-  type WalletPackId,
-} from "@chatbot/domain";
+import { PLAN_MARKETING, type PlanSlug } from "@chatbot/domain";
 import { api } from "@/lib/api";
 import { redirectToBillingCheckout } from "@/lib/billing-checkout";
+import { DashboardShell } from "@/components/shell";
+import { DashboardPageHeader } from "@/components/dashboard-page-header";
 
 type Me = {
   org: { plan_slug: string; status: string };
-  usage: { messagesCount: number; aiCreditsUsed: number };
-  meteredCredits?: number;
-  walletBalance: number;
-  limits: { monthlyMessages: number; monthlyAiCredits: number; maxSeats: number };
+  usage: { messagesCount: number };
+  limits: { monthlyMessages: number; maxSeats: number };
   seats: { used: number; max: number };
 };
-
-function pct(used: number, max: number) {
-  if (!max) return 0;
-  return Math.min(100, Math.round((used / max) * 100));
-}
 
 export default function BillingPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loadingPack, setLoadingPack] = useState<WalletPackId | null>(null);
   const [planPreview, setPlanPreview] = useState<{
     targetPlan: PlanSlug;
     isDowngrade: boolean;
@@ -88,121 +76,50 @@ export default function BillingPage() {
     }
   }
 
-  async function buyPack(pack: WalletPackId) {
-    setError(null);
-    setLoadingPack(pack);
-    const token = localStorage.getItem("token");
-    if (!token) return;
-    try {
-      const data = await api<{ url?: string }>("/v1/admin/billing/wallet/checkout", {
-        method: "POST",
-        token,
-        body: JSON.stringify({ pack }),
-      });
-      if (data.url) window.location.href = data.url;
-      else setError("Checkout no disponible. Contacta a soporte.");
-    } catch {
-      setError("No pudimos iniciar la recarga de créditos.");
-    } finally {
-      setLoadingPack(null);
-    }
-  }
-
   if (!me) {
-    return <p className="p-6 text-sm text-[var(--muted)]">Cargando facturación…</p>;
+    return (
+      <DashboardShell>
+        <p className="text-[var(--muted)]">Cargando facturación…</p>
+      </DashboardShell>
+    );
   }
 
   const planSlug = me.org.plan_slug as PlanSlug;
   const planMeta = PLAN_MARKETING.find((p) => p.slug === planSlug);
-  const metered =
-    me.meteredCredits ??
-    me.usage.aiCreditsUsed;
-  const creditsPct = pct(metered, me.limits.monthlyAiCredits);
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10 text-sm">
-      <h1 className="font-display text-2xl">Uso y límites</h1>
-      <p className="mt-2 text-[var(--muted)]">
-        Plan actual: <strong>{planMeta?.name ?? planSlug}</strong>
-        {planMeta ? ` · $${planMeta.priceUsd}/mes` : ""}
-      </p>
-      <p className="mt-2 text-xs text-[var(--muted)]">
-        Incluye chat web hosted y los cupos del plan.
-      </p>
+    <DashboardShell>
+      <DashboardPageHeader
+        title="Uso y límites"
+        meta={
+          <>
+            Plan actual: <strong>{planMeta?.name ?? planSlug}</strong>
+            {planMeta ? ` · $${planMeta.priceUsd}/mes` : ""}
+          </>
+        }
+      />
 
       {error && (
-        <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800">
+        <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800">
           {error}
         </p>
       )}
 
-      <section className="mt-8 space-y-4">
-        <div>
-          <div className="flex justify-between text-xs text-[var(--muted)]">
-            <span>Mensajes de tus clientes este mes</span>
-            <span>{me.usage.messagesCount} / {me.limits.monthlyMessages}</span>
-          </div>
-          <div className="mt-1 h-2 rounded-full bg-[var(--muted-bg)]">
-            <div
-              className="h-2 rounded-full bg-[var(--accent)]"
-              style={{ width: `${pct(me.usage.messagesCount, me.limits.monthlyMessages)}%` }}
-            />
-          </div>
-        </div>
-        <div>
-          <div className="flex justify-between text-xs text-[var(--muted)]">
-            <span>Créditos de procesamiento (plan)</span>
-            <span>{metered.toLocaleString("es")} / {me.limits.monthlyAiCredits.toLocaleString("es")}</span>
-          </div>
-          <div className="mt-1 h-2 rounded-full bg-[var(--muted-bg)]">
-            <div
-              className="h-2 rounded-full bg-[var(--primary)]"
-              style={{ width: `${creditsPct}%` }}
-            />
-          </div>
-        </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] 2xl:gap-8">
+      <section className="surface-card space-y-4 p-5">
         <p className="text-xs text-[var(--muted)]">
-          Saldo prepago: <strong>{me.walletBalance.toLocaleString("es")}</strong> créditos
-          (se usan cuando agotas el cupo del plan).
+          Mensajes ilimitados · {me.usage.messagesCount.toLocaleString("es")} mensajes procesados este mes
         </p>
         <p className="text-xs text-[var(--muted)]">
           Usuarios del panel: {me.seats.used} / {me.seats.max}
         </p>
       </section>
 
-      <section className="mt-10">
-        <h2 className="font-medium">Recargar créditos IA</h2>
-        <p className="mt-1 text-xs text-[var(--muted)]">
-          Pago único vía Creem. No aumenta el tope de conversaciones del mes.
-        </p>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-3">
-          {(Object.keys(WALLET_CREDIT_PACKS) as WalletPackId[]).map((id) => {
-            const p = WALLET_CREDIT_PACKS[id];
-            return (
-              <li
-                key={id}
-                className="rounded-[var(--radius-md)] border border-[var(--border)] p-4"
-              >
-                <p className="font-medium">${p.usd}</p>
-                <p className="text-xs text-[var(--muted)]">{p.label}</p>
-                <button
-                  type="button"
-                  className="mt-3 w-full rounded-md bg-[var(--primary)] px-3 py-2 text-xs text-white disabled:opacity-50"
-                  disabled={loadingPack !== null || me.org.status !== "active"}
-                  onClick={() => buyPack(id)}
-                >
-                  {loadingPack === id ? "Abriendo…" : "Comprar"}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="mt-10">
+      <div className="space-y-6">
+      <section className="surface-card p-5">
         <h2 className="font-medium">Cambiar plan</h2>
         <p className="mt-1 text-xs text-[var(--muted)]">
-          Mensajes de clientes + créditos de procesamiento por plan. Sin cobro por minuto ni por agente.
+          Desk cobra por infraestructura y capacidades del plan. Los mensajes son ilimitados y la IA usa la cuenta que conectes en Configuración → IA.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {PLAN_MARKETING.map((p) => (
@@ -218,10 +135,11 @@ export default function BillingPage() {
           ))}
         </div>
         <p className="mt-4 text-xs text-[var(--muted)]">
-          Los botones de arriba abren el checkout de tu plan. La comparativa detallada
-          de límites está en esta misma página y en Facturación.
+          Los botones de arriba abren el checkout de tu plan.
         </p>
       </section>
+      </div>
+      </div>
 
       {planPreview && (
         <div
@@ -277,6 +195,6 @@ export default function BillingPage() {
           </div>
         </div>
       )}
-    </main>
+    </DashboardShell>
   );
 }

@@ -18,14 +18,25 @@ export function normalizeAllowedOrigin(raw: string): string | null {
 }
 
 export function hostedChatUrl(env: Env, orgSlug: string): string {
-  const base = (env.APP_URL ?? "https://desk.rekov.co").replace(/\/$/, "");
-  return `${base}/chat/${encodeURIComponent(orgSlug)}`;
+  return `${tenantAppUrl(env, orgSlug)}/chat`;
 }
 
 /** Tienda pública Desk: catálogo + carrito + asistente (misma base que el slug del tenant). */
 export function hostedStorefrontUrl(env: Env, orgSlug: string): string {
-  const base = (env.APP_URL ?? "https://desk.rekov.co").replace(/\/$/, "");
-  return `${base}/${encodeURIComponent(orgSlug)}`;
+  return tenantAppUrl(env, orgSlug);
+}
+
+function tenantAppUrl(env: Env, orgSlug: string): string {
+  const base = new URL(env.APP_URL ?? "https://desk.rekov.co");
+  const slug = orgSlug.trim().toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return base.origin;
+  const hostname = base.hostname;
+  const tenantHost = hostname === "desk.rekov.co"
+    ? `${slug}.desk.rekov.co`
+    : hostname === "test.desk.rekov.co"
+      ? `${slug}.test.desk.rekov.co`
+      : `${slug}.${hostname}`;
+  return `${base.protocol}//${tenantHost}`;
 }
 
 export function widgetCdnBase(env: Env): string {

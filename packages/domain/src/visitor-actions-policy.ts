@@ -147,7 +147,7 @@ export function resolveVisitorActions(
           items,
           seen,
           deskCommandDisplayLabel({ kind: "add", productId: input.productId }),
-          deskCmdAdd(input.productId),
+          deskCmdAdd(input.productId, 1),
         );
       }
       pushChoice(
@@ -219,14 +219,6 @@ export function resolveVisitorActions(
           seen,
           deskCommandDisplayLabel({ kind: "cart" }),
           DESK_CMD_CART,
-        );
-      }
-      if (hasPublishedCatalog) {
-        pushChoice(
-          items,
-          seen,
-          deskCommandDisplayLabel({ kind: "menu" }),
-          DESK_CMD_MENU,
         );
       }
       break;

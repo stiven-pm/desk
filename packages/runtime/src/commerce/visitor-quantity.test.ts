@@ -43,6 +43,7 @@ describe("maxAddQuantityForRow", () => {
     const cart = {
       lines: [{ productId: "p1", name: "Snacks", priceCents: 1, quantity: 3, currency: "COP" }],
       currency: "COP",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     };
     expect(maxAddQuantityForRow(row(45), cart, 0)).toBe(42);
     expect(maxAddQuantityForRow(row(45), cart, 5)).toBe(37);
@@ -55,6 +56,7 @@ describe("validateAddQuantityForRow", () => {
     const cart = {
       lines: [{ productId: "p1", name: "Snacks", priceCents: 1, quantity: 3, currency: "COP" }],
       currency: "COP",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     };
     expect(validateAddQuantityForRow(row(45), 45, cart, 0)).toEqual({
       ok: false,

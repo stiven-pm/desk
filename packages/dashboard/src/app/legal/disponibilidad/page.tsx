@@ -25,7 +25,7 @@ export default function DisponibilidadPage() {
             <p className="mt-3">
               {e.productName} se presta en régimen de <strong>best effort</strong> (esfuerzos comercialmente
               razonables). No garantizamos disponibilidad ininterrumpida ni tiempos de respuesta de soporte
-              contractuales en planes self-serve.
+              contractuales en planes estándar.
             </p>
             <p className="mt-3">
               La plataforma corre sobre <strong>Cloudflare</strong> (Workers, Durable Objects, D1, R2, Workers AI,
@@ -42,12 +42,12 @@ export default function DisponibilidadPage() {
           </section>
           <section>
             <h2 className="font-display text-xl text-[var(--foreground)]">
-              Créditos de compensación (wallet)
+              Créditos de compensación (prepago)
             </h2>
             <p className="mt-3">
-              En planes self-serve <strong>no</strong> hay créditos de servicio automáticos por minuto de caída. Si un
+              En planes estándar <strong>no</strong> hay créditos de servicio automáticos por minuto de caída. Si un
               incidente atribuible a {e.legalName} te impactó de forma relevante, podemos abonar{" "}
-              <strong>créditos de wallet</strong> según criterio propio (gravedad, duración, uso del plan e historial).
+              <strong>créditos prepago</strong> según criterio propio (gravedad, duración, uso del plan e historial).
               Escríbenos a{" "}
               <a href={`mailto:${e.contactEmail}`} className="underline">
                 {e.contactEmail}

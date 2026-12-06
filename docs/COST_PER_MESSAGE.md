@@ -3,14 +3,14 @@
 Fuentes de precio (verificar en dashboard; última revisión doc **oct 2026**):
 
 - [Workers AI — pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
-- [GLM-5.3-Flash](https://developers.cloudflare.com/workers-ai/models/glm-5.3-flash/) — **$0.15 / M input**, **$0.50 / M output**
+- [DeepSeek v4.1 Flash](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/) — ver pricing actual en dashboard CF
 - [BGE-M3](https://developers.cloudflare.com/workers-ai/models/bge-m3/) — **$0.0118 / M input** (solo entrada; sin output)
 - [Vectorize](https://developers.cloudflare.com/vectorize/platform/pricing/) — **$0.01 / millón de dimensiones consultadas** (+ almacenamiento; 50M dims consultadas/mes incluidas en Workers Paid)
 - [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) — requests **$0.15 / M** (+ duración GB-s si el DO no hiberna)
 - [Workers](https://developers.cloudflare.com/workers/platform/pricing/) — requests incluidos en plan Paid (~10M/mes)
 - [R2](https://developers.cloudflare.com/r2/pricing/) — **no** en cada mensaje de chat (solo ingesta / descarga de PDF)
 
-Modelos en prod: `docs/AI.md` — `@cf/zai-org/glm-5.3-flash` + `@cf/baai/bge-m3` (1024 dims).
+Modelos en prod: `docs/AI.md` — `@cf/deepseek-ai/deepseek-v4.1-flash-1017` + `@cf/baai/bge-m3` (1024 dims).
 
 ## Qué hace Desk en **un** mensaje de usuario (RAG típico)
 
@@ -18,7 +18,7 @@ Modelos en prod: `docs/AI.md` — `@cf/zai-org/glm-5.3-flash` + `@cf/baai/bge-m3
 Cliente → Worker API → Conversation DO
   → embed pregunta (BGE-M3)
   → Vectorize topK=4 (índice compartido, filtro org_id en metadata)
-  → chat GLM-5.3-Flash (system + contexto RAG recortado + user, max ~1200 tokens salida)
+  → chat DeepSeek v4.1 Flash (system + contexto RAG recortado + user, max ~1200 tokens salida)
   → D1 usage + DO SQLite (historial)
 ```
 
@@ -68,9 +68,9 @@ Desk: **1024** dims, `topK = 4`.
 
 Asignación stress por org en planning: `STRESS_VECTORIZE_USD_PER_ORG` en `economics.ts`.
 
-### 3) Chat (GLM-5.3-Flash — prod)
+### 3) Chat (DeepSeek v4.1 Flash — prod)
 
-List price: **$0.15 / M input**, **$0.50 / M output** ([modelo](https://developers.cloudflare.com/workers-ai/models/glm-5.3-flash/)).
+List price: ver [modelo](https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/) en Workers AI.
 
 | Escenario | Input | Output | Coste chat |
 |-----------|-------|--------|------------|
@@ -78,7 +78,7 @@ List price: **$0.15 / M input**, **$0.50 / M output** ([modelo](https://develope
 | Cerca de `CHAT_DEFAULT_MAX_TOKENS` (1200 out) | ~2 500 | ~1 200 | **~$0.00098** |
 | Agente + tools (varias llamadas) | ~6 000 × 6 calls | ~1 800 × 6 | **~$0.011** / mensaje visitante |
 
-Alternativa DeepSeek en CF (no default Desk): `@cf/deepseek-ai/deepseek-v4.1-flash-1017` — otros $/M; cambiar solo si cambias `WORKERS_AI_CHAT_MODEL`.
+Override opcional: `WORKERS_AI_CHAT_MODEL` en wrangler (ver `docs/AI.md`).
 
 ### 4) DO + Worker API + D1 (por mensaje)
 

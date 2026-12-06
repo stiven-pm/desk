@@ -4,6 +4,10 @@ import {
   integrationCodeModeEnabled,
   type HarnessEnv,
 } from "./harness/flags";
+import {
+  deskLogToD1,
+  type DeskLogSinkEnv,
+} from "./desk-log-sink";
 
 /**
  * Verbose console tracing for visitor/agent pipeline (wrangler tail / local).
@@ -26,6 +30,8 @@ export type DeskTraceScope = {
   botId?: string;
   conversationId?: string;
 };
+
+export type { DeskLogSinkEnv };
 
 const MAX_STRING = 800;
 const MAX_CODE = 1200;
@@ -72,23 +78,29 @@ export function deskTraceToolNames(
   return (tools ?? []).map((t) => t.function?.name ?? "?");
 }
 
-/** One JSON line per event — filter with `desk_trace` in tail. */
+/** Runtime-only metadata sink. Event details are intentionally not persisted. */
 export function deskTrace(
-  env: DeskTraceEnv | undefined,
+  env: DeskLogSinkEnv | undefined,
   phase: string,
   detail: Record<string, unknown>,
   scope?: DeskTraceScope,
 ): void {
   if (!deskTraceEnabled(env)) return;
-  console.log(
-    JSON.stringify({
-      tag: "desk_trace",
-      phase,
-      at: new Date().toISOString(),
-      ...scope,
-      ...detail,
-    }),
-  );
+  const line = {
+    tag: "desk_trace",
+    phase,
+    at: new Date().toISOString(),
+    ...scope,
+    ...detail,
+  };
+  deskLogToD1(env, {
+    code: "desk_trace",
+    category: "agent",
+    severity: "info",
+    summary: phase,
+    scope,
+    detail: { ...detail, phase },
+  });
 }
 
 export function deskTraceRuntimeFlags(

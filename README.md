@@ -1,11 +1,11 @@
 # Desk
 
-Plataforma multi-tenant de chatbot web + RAG en Cloudflare.
+Desk is migrating to tenant-owned AI providers and infrastructure-based pricing. The application is still deployed on Cloudflare while runtime and data services are being migrated.
 
 | Panel | URL (test) |
 |-------|------------|
-| Cliente | https://test-desk.rekov.co |
-| Ops Rekov | https://ops-test-desk.rekov.co |
+| Plataforma / control Rekov | https://test.desk.rekov.co |
+| Empresa (ejemplo) | https://acme.test.desk.rekov.co |
 | API | https://api-test-desk.rekov.co |
 
 ## Deploy

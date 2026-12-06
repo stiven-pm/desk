@@ -22,6 +22,21 @@ function corsHeaders(origin: string): Record<string, string> {
   };
 }
 
+function isDeskTenantOrigin(appUrl: string | undefined, origin: string): boolean {
+  if (!appUrl) return false;
+  try {
+    const base = new URL(appUrl);
+    const candidate = new URL(origin);
+    const suffix = `.${base.hostname}`;
+    const label = candidate.hostname.endsWith(suffix)
+      ? candidate.hostname.slice(0, -suffix.length)
+      : "";
+    return candidate.protocol === base.protocol && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(label) && !label.includes(".");
+  } catch {
+    return false;
+  }
+}
+
 export function panelCorsMiddleware() {
   return async (c: Context<AppEnv>, next: Next) => {
     if (c.req.header("Upgrade")?.toLowerCase() === "websocket") {
@@ -36,6 +51,7 @@ export function panelCorsMiddleware() {
     const normalizedOrigin = origin ? normalizeOrigin(origin) : "";
     const isAllowed =
       (normalizedOrigin && allowed.has(normalizedOrigin)) ||
+      isDeskTenantOrigin(c.env.APP_URL, normalizedOrigin) ||
       origin.endsWith(".workers.dev") ||
       origin.endsWith(".pages.dev");
 

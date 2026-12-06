@@ -225,8 +225,10 @@ export async function listPublishedProductsBrowse(
   db: D1Database,
   orgId: string,
   limit = COMMERCE_SEARCH_TOOL_DEFAULT_LIMIT,
+  offset = 0,
 ): Promise<NativeProductRow[]> {
   const cap = Math.min(NATIVE_MENU_BROWSE_LIMIT, Math.max(1, limit));
+  const start = Math.max(0, Math.min(NATIVE_MENU_BROWSE_LIMIT - 1, Math.floor(offset)));
   const rows = await db
     .prepare(
       `SELECT ${PRODUCT_SELECT}
@@ -234,9 +236,9 @@ export async function listPublishedProductsBrowse(
          ORDER BY featured DESC,
            CASE WHEN promo_label IS NOT NULL AND trim(promo_label) != '' THEN 1 ELSE 0 END DESC,
            updated_at DESC
-         LIMIT ?`,
+         LIMIT ? OFFSET ?`,
     )
-    .bind(orgId, cap)
+    .bind(orgId, cap, start)
     .all<NativeProductRow>();
   return (rows.results ?? []).map(normalizeProductRow);
 }
@@ -366,6 +368,12 @@ export function formatNativeCatalogPromptSection(
 }
 
 export function nativeProductToToolJson(row: NativeProductRow): Record<string, unknown> {
+  const inventoryStatus =
+    row.stock_qty == null
+      ? "untracked"
+      : row.stock_qty > 0
+        ? "positive_stock"
+        : "zero_stock";
   return {
     productId: row.id,
     name: row.name,
@@ -377,5 +385,8 @@ export function nativeProductToToolJson(row: NativeProductRow): Record<string, u
     currency: row.currency,
     imageUrl: row.image_url ?? undefined,
     stockQty: row.stock_qty ?? undefined,
+    // Explicitly distinguish untracked stock from a known zero. This is the
+    // catalog counter, not a reservation-aware guarantee of sellable stock.
+    inventoryStatus,
   };
 }

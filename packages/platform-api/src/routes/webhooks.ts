@@ -15,6 +15,7 @@ import { planFromSlug } from "@chatbot/domain";
 import { resolveOrgByPaymentWebhookToken } from "../lib/commerce-webhook-token";
 import { applyCommercePaymentWebhook } from "../lib/commerce-payment-webhook-handler";
 import type { PaymentWebhookProvider } from "@chatbot/domain";
+import { processMetaWhatsAppWebhook } from "../lib/meta-whatsapp/whatsapp-inbound-processor";
 
 type CreemWebhookPayload = {
   eventType?: string;
@@ -161,6 +162,36 @@ export function registerWebhookRoutes(app: Hono<AppEnv>): void {
       return json({ received: true, code: result.code }, 202);
     }
     return json({ received: true, code: result.code, orderId: result.orderId });
+  });
+
+  app.get("/webhooks/meta/whatsapp", (c) => {
+    const mode = c.req.query("hub.mode");
+    const token = c.req.query("hub.verify_token");
+    const challenge = c.req.query("hub.challenge");
+    const expected = c.env.META_WEBHOOK_VERIFY_TOKEN?.trim();
+    if (
+      mode === "subscribe" &&
+      expected &&
+      token === expected &&
+      challenge?.trim()
+    ) {
+      return new Response(challenge, {
+        status: 200,
+        headers: { "Content-Type": "text/plain" },
+      });
+    }
+    return apiError("forbidden", 403);
+  });
+
+  app.post("/webhooks/meta/whatsapp", async (c) => {
+    const raw = await c.req.text();
+    const work = processMetaWhatsAppWebhook(c.env, raw);
+    if (c.executionCtx) {
+      c.executionCtx.waitUntil(work);
+      return json({ received: true });
+    }
+    const result = await work;
+    return json({ received: true, ...result });
   });
 
   app.post("/webhooks/sources/:connector", async (c) => {

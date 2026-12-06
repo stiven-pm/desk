@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { fetchPrimaryBot } from "@/lib/primary-bot";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DashboardShell } from "@/components/shell";
+import { DashboardPageHeader } from "@/components/dashboard-page-header";
 
 type Doc = {
   id: string;
@@ -107,36 +109,31 @@ export default function DocumentsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">Conocimiento</h1>
-          <p className="mt-1 max-w-xl text-sm text-[var(--muted)]">
+    <DashboardShell>
+      <DashboardPageHeader
+        title="Conocimiento"
+        meta={
+          <>
             PDFs y textos para respuestas con contexto. Integraciones en{" "}
-            <Link
-              href="/dashboard/configuracion?tab=integraciones"
-              className="underline underline-offset-2"
-            >
+            <Link href="/dashboard/configuracion?tab=integraciones" className="underline underline-offset-2">
               Integraciones
             </Link>
             ; canales en{" "}
-            <Link
-              href="/dashboard/configuracion?tab=web"
-              className="underline underline-offset-2"
-            >
+            <Link href="/dashboard/configuracion?tab=web" className="underline underline-offset-2">
               Canales
             </Link>
             .
-          </p>
-        </div>
+          </>
+        }
+      >
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="rounded-md bg-[var(--primary)] px-3 py-2 text-sm text-[var(--primary-foreground)]"
+          className="btn-primary px-3 py-2 text-sm"
         >
           {showForm ? "Cerrar" : "Subir documento"}
         </button>
-      </div>
+      </DashboardPageHeader>
 
       {showForm && (
         <form
@@ -317,6 +314,6 @@ export default function DocumentsPage() {
           })();
         }}
       />
-    </main>
+    </DashboardShell>
   );
 }

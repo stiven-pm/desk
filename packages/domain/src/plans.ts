@@ -4,8 +4,12 @@ export type PaidPlanSlug = Exclude<PlanSlug, "trial">;
 
 export interface PlanLimits {
   slug: PlanSlug;
+  /** Legacy telemetry field; not sold or enforced as plan credit. */
   monthlyAiCredits: number;
+  /** 0 means unlimited. */
   monthlyMessages: number;
+  /** Facturas electrónicas incluidas por periodo. Cupo solo para Growth/Business. */
+  monthlyInvoiceDocuments: number;
   /** Included panel users (owner counts toward the limit). */
   maxSeats: number;
   maxRagSources: number;
@@ -22,13 +26,14 @@ export interface PlanLimits {
 }
 
 /**
- * Planes diferencian **volumen y escala** (mensajes, créditos, equipo, integraciones).
+ * Planes diferencian volumen y capacidades. IA usa la cuenta del tenant.
  */
 export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
   trial: {
     slug: "trial",
-    monthlyAiCredits: 8_000,
-    monthlyMessages: 400,
+    monthlyAiCredits: 0,
+    monthlyMessages: 0,
+    monthlyInvoiceDocuments: 0,
     maxSeats: 1,
     maxRagSources: 5,
     maxOriginsPerBot: 1,
@@ -42,8 +47,9 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
   },
   starter: {
     slug: "starter",
-    monthlyAiCredits: 50_000,
-    monthlyMessages: 2_500,
+    monthlyAiCredits: 0,
+    monthlyMessages: 0,
+    monthlyInvoiceDocuments: 0,
     maxSeats: 3,
     maxRagSources: 20,
     maxOriginsPerBot: 3,
@@ -57,8 +63,9 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
   },
   growth: {
     slug: "growth",
-    monthlyAiCredits: 120_000,
-    monthlyMessages: 12_000,
+    monthlyAiCredits: 0,
+    monthlyMessages: 0,
+    monthlyInvoiceDocuments: 100,
     maxSeats: 10,
     maxRagSources: 40,
     maxOriginsPerBot: 0,
@@ -72,8 +79,9 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
   },
   business: {
     slug: "business",
-    monthlyAiCredits: 480_000,
-    monthlyMessages: 50_000,
+    monthlyAiCredits: 0,
+    monthlyMessages: 0,
+    monthlyInvoiceDocuments: 500,
     maxSeats: 35,
     maxRagSources: 120,
     maxOriginsPerBot: 0,

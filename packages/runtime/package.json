@@ -11,6 +11,7 @@
     "./integrations/types": "./src/integrations/types.ts",
     "./integrations/siigo": "./src/integrations/siigo.ts",
     "./setup-agent/run-setup-agent": "./src/setup-agent/run-setup-agent.ts",
+    "./wa-admin/run-wa-admin-agent": "./src/wa-admin/run-wa-admin-agent.ts",
     "./skills/load-bot-skills": "./src/skills/load-bot-skills.ts",
     "./integrations/mcp-catalog": "./src/integrations/mcp-catalog.ts",
     "./integrations/integration-runtime": "./src/integrations/integration-runtime.ts",

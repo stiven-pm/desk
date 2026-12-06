@@ -1,13 +1,23 @@
 import Link from "next/link";
 import { MarketingShell } from "@/components/marketing-shell";
+import { MarketingHero } from "@/components/marketing-hero";
+import { Shell } from "@/components/shell";
 import { LEGAL_ENTITY } from "@/content/legal/entity";
 
 export default function LegalPage() {
   return (
     <MarketingShell>
-      <article className="mx-auto max-w-3xl px-6 py-16 text-[15px] leading-relaxed">
-        <h1 className="font-display text-3xl">Centro legal</h1>
-        <p className="mt-4 text-[var(--muted)]">
+      <MarketingHero
+        eyebrow="Legal"
+        title="Centro legal"
+        description="Términos, privacidad, IA, disponibilidad y contacto de Rekov Systems."
+        primaryHref="/terminos"
+        primaryLabel="Términos"
+        secondaryHref="/privacidad"
+        secondaryLabel="Privacidad"
+      />
+      <Shell className="max-w-3xl py-14 text-[15px] leading-relaxed">
+        <p className="text-[var(--muted)]">
           Desk es operado por <strong>{LEGAL_ENTITY.legalName}</strong>, {LEGAL_ENTITY.country}
           {LEGAL_ENTITY.taxId ? (
             <>
@@ -153,7 +163,7 @@ export default function LegalPage() {
           Los documentos enlazados forman parte de tu relación contractual con Rekov Systems S.A.S. Si necesitas
           un anexo de tratamiento de datos (B2B), escribe a {LEGAL_ENTITY.contactEmail}.
         </p>
-      </article>
+      </Shell>
     </MarketingShell>
   );
 }

@@ -34,20 +34,10 @@ export type OpsVisitorTurnInput = {
 };
 
 const MAX_SUMMARY = 500;
-const MAX_DETAIL_JSON = 4000;
-
 function clip(s: string, max: number): string {
   const t = s.trim();
   if (t.length <= max) return t;
   return `${t.slice(0, max)}…`;
-}
-
-function safeDetailJson(detail: Record<string, unknown> | undefined): string {
-  try {
-    return clip(JSON.stringify(detail ?? {}), MAX_DETAIL_JSON);
-  } catch {
-    return "{}";
-  }
 }
 
 export async function recordOpsSignal(
@@ -74,7 +64,9 @@ export async function recordOpsSignal(
       input.durationMs ?? null,
       input.credits ?? null,
       clip(input.summary ?? input.code, MAX_SUMMARY),
-      safeDetailJson(input.detail),
+      // Ops stores event metadata only. Request/response data and diagnostic
+      // details can contain customer data or credentials, so never persist them.
+      "{}",
     )
     .run();
 }

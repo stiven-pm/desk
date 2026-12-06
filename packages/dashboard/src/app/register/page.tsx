@@ -9,6 +9,8 @@ import {
   OrgTimezoneSelect,
 } from "@/components/org-timezone-select";
 import { MarketingShell } from "@/components/marketing-shell";
+import { MarketingBrand } from "@/components/marketing-brand";
+import { Shell } from "@/components/shell";
 import { api } from "@/lib/api";
 import { publicApi } from "@/lib/public-api";
 import { PasswordField } from "@/components/password-field";
@@ -87,7 +89,7 @@ function RegisterForm() {
   return (
     <form
       onSubmit={submit}
-      className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-6"
+      className="surface-card space-y-4 p-6"
     >
       <label className="block text-sm">
         Nombre de la empresa
@@ -153,14 +155,14 @@ function RegisterForm() {
           <Link href="/legal#ia" className="underline" target="_blank">
             uso de IA
           </Link>{" "}
-          de Desk.
+          del servicio.
         </span>
       </label>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button
         type="submit"
         disabled={loading || !accepted}
-        className="w-full rounded-md bg-[var(--primary)] py-2 text-[var(--primary-foreground)] disabled:opacity-60"
+        className="btn-primary btn-primary--block py-2.5 disabled:opacity-60"
       >
         {loading ? "Creando cuenta…" : "Crear cuenta"}
       </button>
@@ -171,17 +173,29 @@ function RegisterForm() {
 export default function RegisterPage() {
   return (
     <MarketingShell>
-      <div className="mx-auto max-w-md px-6 py-16">
-        <h1 className="text-2xl font-semibold">Crear cuenta Desk</h1>
-        <p className="mt-2 text-sm text-[var(--muted)]">{TRIAL_MARKETING_LINE}</p>
-        <p className="mt-2 text-sm opacity-70">
-          <Link href="/login" className="underline">Entrar</Link>
-        </p>
-        <div className="mt-8">
-          <Suspense fallback={<p className="text-sm">Cargando…</p>}>
-            <RegisterForm />
-          </Suspense>
+      <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-2">
+        <div className="auth-aside">
+          <div className="relative z-10">
+            <MarketingBrand />
+            <p className="mt-8 max-w-sm font-display text-2xl leading-tight text-white">
+              Activa tu asistente con prueba incluida.
+            </p>
+          </div>
         </div>
+        <Shell className="flex flex-col justify-center py-12 lg:max-w-lg lg:py-16">
+          <h1 className="font-display text-2xl">Crear cuenta</h1>
+          <p className="mt-2 text-sm text-[var(--muted)]">{TRIAL_MARKETING_LINE}</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            <Link href="/login" className="font-medium text-[var(--primary)] underline">
+              Entrar
+            </Link>
+          </p>
+          <div className="mt-8">
+            <Suspense fallback={<p className="text-sm">Cargando…</p>}>
+              <RegisterForm />
+            </Suspense>
+          </div>
+        </Shell>
       </div>
     </MarketingShell>
   );

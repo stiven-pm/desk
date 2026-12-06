@@ -61,15 +61,6 @@ function ladderLog(
   tools?: LlmTools,
   ctx?: LlmAttemptLogContext,
 ): void {
-  console.error(
-    JSON.stringify({
-      tag: "desk_llm_ladder",
-      step,
-      result: !r.ok ? r.reason : turnAccepted(r, tools) ? "usable" : "empty",
-      toolCount: tools?.length ?? 0,
-      at: new Date().toISOString(),
-    }),
-  );
   if (deskTraceEnabled(env)) {
     deskTrace(
       env,

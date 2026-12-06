@@ -104,12 +104,8 @@ export async function assertCreditsWithWallet(
   currentMetered: number,
 ): Promise<{ ok: true } | { ok: false; code: string }> {
   const limits = PLAN_LIMITS[planFromSlug(planSlug)];
-  const planRoom = limits.monthlyAiCredits - currentMetered;
-  if (deltaCredits <= planRoom) return { ok: true };
-  const fromWallet = deltaCredits - Math.max(0, planRoom);
-  const wallet = await getWalletBalance(env, orgId);
-  if (wallet >= fromWallet) return { ok: true };
-  return { ok: false, code: "usage_credits_exceeded" };
+  // Provider inference is billed to the tenant, so Desk enforces messages only.
+  return { ok: true };
 }
 
 export async function recordCreditsWithWallet(
@@ -131,10 +127,7 @@ export async function recordCreditsWithWallet(
   const rag = delta.ragCredits ?? 0;
   const totalDelta = chat + setup + rag;
 
-  const planRoom = Math.max(0, limits.monthlyAiCredits - totalCredits(usage));
-  const toPlan = Math.min(totalDelta, planRoom);
-  const toWallet = totalDelta - toPlan;
-  if (toWallet > 0) await debitWallet(env, orgId, toWallet);
+  const toPlan = totalDelta;
 
   let remaining = toPlan;
   const planChat = Math.min(chat, remaining);

@@ -7,6 +7,7 @@ import {
 } from "@chatbot/domain";
 import {
   consolidateDeskUiFences,
+  stripModelChoices,
   stripModelDeskBlocksWhenCheckoutBusy,
 } from "./visitor-state-bar-ui";
 
@@ -42,7 +43,7 @@ export function applyVisitorAssistantActionHarness(
 
   const checkoutFlow = input.checkoutFlow;
   let body = stripModelDeskBlocksWhenCheckoutBusy(
-    input.text,
+    stripModelChoices(input.text),
     checkoutFlow != null && checkoutFlow.phase !== "idle",
   );
 

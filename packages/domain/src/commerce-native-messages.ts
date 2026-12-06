@@ -16,7 +16,8 @@ export const COMMERCE_VISITOR_LABEL = {
 /** Prosa fija del turno nativo (sin LLM). */
 export const NATIVE_COMMERCE_LEAD = {
   catalogEmpty: "Por ahora no hay productos publicados.",
-  catalogBrowse: "Estos son nuestros productos publicados:",
+  catalogBrowse:
+    "Te comparto el menú. Toca un producto para ver su foto y detalles.",
   productUnavailable: "Ese producto ya no está disponible.",
   cartEmpty: "Tu carrito está vacío.",
   cartEmptied: "Tu carrito quedó vacío.",

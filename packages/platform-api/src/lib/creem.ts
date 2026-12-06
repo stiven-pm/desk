@@ -8,6 +8,7 @@ export function creemApiBase(env: Env): string {
 
 export function resolveCreemProductId(env: Env, plan: PlanSlug): string | null {
   const map: Record<PlanSlug, string | undefined> = {
+    trial: undefined,
     starter: env.CREEM_PRODUCT_STARTER,
     growth: env.CREEM_PRODUCT_GROWTH,
     business: env.CREEM_PRODUCT_BUSINESS,

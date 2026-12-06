@@ -123,7 +123,7 @@ export async function handleCommerceDoRequest(
     if (body.mode !== "pickup" && body.mode !== "delivery") {
       return new Response("bad_request", { status: 400 });
     }
-    const result = await svc.submitFulfillment(body);
+    const result = await svc.submitFulfillment({ ...body, mode: body.mode });
     return Response.json(result, { status: result.ok ? 200 : 400 });
   }
 

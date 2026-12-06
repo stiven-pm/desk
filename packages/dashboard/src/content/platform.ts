@@ -4,8 +4,8 @@ export const platformStats = [
   { value: "24/7", label: "Oportunidades fuera de horario" },
   { value: "1", label: "Factura fija al mes" },
   {
-    value: PLAN_LIMITS.business.monthlyMessages.toLocaleString("es"),
-    label: "Mensajes/mes (Business)",
+    value: "Ilimitados",
+    label: "Mensajes incluidos",
   },
   { value: "Chat web", label: "Tienda + chat hosted" },
 ];
@@ -33,7 +33,7 @@ export const platformBenefits = [
   },
   {
     title: "Crece contigo",
-    body: "Más mensajes y más asientos en el panel — mismo chat, plan superior.",
+    body: "Más puestos y capacidades en el panel — mismo chat, plan superior.",
   },
   {
     title: "Equipo sin mezclar permisos",
@@ -73,8 +73,8 @@ export const platformModules = [
     tags: ["Integraciones"],
   },
   {
-    title: "Control del gasto",
-    body: "Ves el consumo del plan antes de que el mes te sorprenda.",
+    title: "Precio de infraestructura claro",
+    body: "Desk cobra por el plan y las capacidades habilitadas, no por mensaje ni por modelo.",
     tags: ["Transparencia"],
   },
 ];
@@ -97,10 +97,10 @@ export interface PlanFeatureRow {
 
 export const planFeatureMatrix: PlanFeatureRow[] = [
   {
-    label: "Mensajes de tus clientes / mes",
-    starter: PLAN_LIMITS.starter.monthlyMessages.toLocaleString("es"),
-    growth: PLAN_LIMITS.growth.monthlyMessages.toLocaleString("es"),
-    business: PLAN_LIMITS.business.monthlyMessages.toLocaleString("es"),
+    label: "Mensajes",
+    starter: "Ilimitados",
+    growth: "Ilimitados",
+    business: "Ilimitados",
   },
   {
     label: "Asientos de panel (login propio cada uno)",

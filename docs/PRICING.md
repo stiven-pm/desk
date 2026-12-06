@@ -4,13 +4,15 @@ Producto **chat web + tienda hosted + bandeja**. Copy público: `packages/domain
 
 ## Planes (USD/mes)
 
-| Plan | Precio | Mensajes/mes | Créditos/mes |
-|------|--------|--------------|--------------|
-| Starter | **99** | 2 500 | 50 000 |
-| Growth | **199** | 12 000 | 120 000 |
-| Business | **589** | 50 000 | 480 000 |
+| Plan | Precio de referencia actual | Mensajes | IA |
+|------|--------|--------------|----|
+| Starter | **19** | Ilimitados | Cuenta del cliente |
+| Growth | **49** | Ilimitados | Cuenta del cliente; JCFlow disponible |
+| Business | **99** | Ilimitados | Cuenta del cliente; JCFlow disponible |
 
-Incluye chat hosted, procesamiento IA (modelo + documentos + tools) y límites de asientos/bots/RAG en `plans.ts`.
+Incluye infraestructura Desk y límites de puestos/bots/RAG en `plans.ts`. El cliente conecta y paga directamente su proveedor de IA y WhatsApp. JCFlow se reserva para Growth y Business; cupos y paquetes de documentos aún no tienen precio aprobado.
+
+Los importes $19/$49/$99 son los precios que figuran hoy en el código de marketing, no un cambio de checkout. Si se bajan, actualizar Creem antes de anunciarlo. No se ha fijado tarifa de documentos JCFlow.
 
 ## Economía y venta
 

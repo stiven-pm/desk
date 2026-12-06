@@ -60,6 +60,8 @@ export interface Env {
   SIGNUPS_OPEN?: string;
   WORKERS_AI_CHAT_MODEL?: string;
   WORKERS_AI_EMBEDDING_MODEL?: string;
+  /** Opcional: override de modelo en /v1/public/marketing-guide; default = WORKERS_AI_CHAT_MODEL. */
+  MARKETING_GUIDE_LLM_MODEL?: string;
   LLM_CHAT_MODEL?: string;
   LLM_EMBEDDING_MODEL?: string;
   LLM_REQUEST_TIMEOUT_MS?: string;
@@ -91,6 +93,21 @@ export interface Env {
   CF_ACCOUNT_ID?: string;
   /** API token with Account → Billing → Read (Billable Usage API). */
   CF_BILLING_API_TOKEN?: string;
+  META_APP_ID?: string;
+  META_APP_SECRET?: string;
+  META_GRAPH_VERSION?: string;
+  META_WEBHOOK_VERIFY_TOKEN?: string;
+  WHATSAPP_EMBEDDED_CONFIG_ID?: string;
+  WHATSAPP_CONNECT_ENABLED?: string;
+  /** 1 → inbound de teléfonos operador usa modo admin WA (ver PRD whatsapp-operator-dual-mode). */
+  WHATSAPP_OPERATOR_MODE?: string;
+  /** Ms de espera para agrupar ráfagas visitante; 0 desactiva. Default 2500. */
+  WHATSAPP_DEBOUNCE_MS?: string;
+  WA_MEDIA_MAX_FETCH_BYTES?: string;
+  /** off | errors | all — console → Observability; prod usar 0/off. */
+  DESK_CONSOLE_LOG?: string;
+  /** 1 → trace + intentos LLM a D1 (ops), sin volcar a Workers Logs. */
+  DESK_DEBUG_D1?: string;
 }
 
 export interface ApiKeyAuth {
@@ -102,5 +119,5 @@ export interface ApiKeyAuth {
 
 export type AppEnv = {
   Bindings: Env;
-  Variables: { requestId: string };
+  Variables: { requestId: string; orgId?: string };
 };

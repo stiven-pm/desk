@@ -2,6 +2,21 @@
 
 Todo visible en **Ops → Salud** y en cada **Empresa** (bloque salud 7 d). No hace falta `wrangler tail` ni SQL manual para el día a día.
 
+## Debug sin pagar Observability (GB)
+
+Cloudflare cobra por logs **persistidos** en console. Desk evita eso con:
+
+| Variable | Prod típico | Efecto |
+|----------|-------------|--------|
+| `DESK_CONSOLE_LOG=0` | Sí | Nada a `console` → no entra el pipeline caro |
+| `DESK_DEBUG_D1=1` | Sí | Cada `llm_attempt`, `desk_trace`, fallos → `ops_signal_events` (D1) |
+| `DESK_TRACE=1` | Sí | Fases agente/visitante → D1 (código `desk_trace`) |
+| `DESK_LLM_DEBUG=1` | Solo test | Payload truncado → D1 (`llm_debug`), no a console si `DESK_CONSOLE_LOG=0` |
+
+Ver eventos: **Ops → Salud** (lista) o **Empresa → salud**; filtra por org. Retención ~45 d (cron). WhatsApp media: `whatsapp_delivery_log` en el panel WA de la org.
+
+Test con terminal: `DESK_CONSOLE_LOG=all` + `npm run desk:tail:test`.
+
 ## Desplegar
 
 1. Aplicar migración D1: `infra/cloudflare/d1/0050_ops_telemetry.sql` (test + prod).

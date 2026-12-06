@@ -6,18 +6,18 @@ workers_dev = true
 account_id = "{{CF_ACCOUNT_ID}}"
 
 [observability]
-enabled = true
+enabled = false
 
 [observability.logs]
-enabled = true
-head_sampling_rate = 1
-invocation_logs = true
-persist = true
+enabled = false
+head_sampling_rate = 0
+invocation_logs = false
+persist = false
 
 [observability.traces]
 enabled = false
 head_sampling_rate = 1
-persist = true
+persist = false
 
 [observability.issue_detection]
 enabled = false
@@ -45,6 +45,8 @@ AGENT_DRIVEN_WIZARD = "{{AGENT_DRIVEN_WIZARD_PROD}}"
 INTEGRATION_CODE_MODE = "{{INTEGRATION_CODE_MODE_PROD}}"
 DESK_TRACE = "{{DESK_TRACE_PROD}}"
 DESK_LLM_DEBUG = "{{DESK_LLM_DEBUG_PROD}}"
+DESK_CONSOLE_LOG = "{{DESK_CONSOLE_LOG_PROD}}"
+DESK_DEBUG_D1 = "{{DESK_DEBUG_D1_PROD}}"
 EMBEDDING_DIMENSIONS = "{{EMBEDDING_DIMENSIONS_PROD}}"
 DESK_FROM_EMAIL = "{{DESK_FROM_EMAIL_PROD}}"
 CF_ACCOUNT_ID = "{{CF_ACCOUNT_ID}}"
@@ -55,7 +57,12 @@ HUBSPOT_OAUTH_CLIENT_ID = "{{HUBSPOT_OAUTH_CLIENT_ID_PROD}}"
 SHOPIFY_OAUTH_CLIENT_ID = "{{SHOPIFY_OAUTH_CLIENT_ID_PROD}}"
 META_APP_ID = "{{META_APP_ID_PROD}}"
 WHATSAPP_EMBEDDED_CONFIG_ID = "{{WHATSAPP_EMBEDDED_CONFIG_ID_PROD}}"
+WHATSAPP_CONNECT_ENABLED = "{{WHATSAPP_CONNECT_ENABLED_PROD}}"
+WHATSAPP_OPERATOR_MODE = "{{WHATSAPP_OPERATOR_MODE_PROD}}"
+WHATSAPP_DEBOUNCE_MS = "{{WHATSAPP_DEBOUNCE_MS_PROD}}"
+WA_MEDIA_MAX_FETCH_BYTES = "{{WA_MEDIA_MAX_FETCH_BYTES_PROD}}"
 META_GRAPH_VERSION = "{{META_GRAPH_VERSION_PROD}}"
+META_WEBHOOK_VERIFY_TOKEN = "{{META_WEBHOOK_VERIFY_TOKEN_PROD}}"
 LOGIN_OTP_BYPASS_EMAILS = "{{LOGIN_OTP_BYPASS_EMAILS_PROD}}"
 TURNSTILE_SITE_KEY = "{{TURNSTILE_SITE_KEY_PROD}}"
 
@@ -117,7 +124,7 @@ service = "desk-api"
 entrypoint = "DeskCodemodeHost"
 
 [triggers]
-crons = ["0 * * * *", "0 3 * * *"]
+crons = ["*/1 * * * *", "0 * * * *", "0 3 * * *"]
 
 [[routes]]
 pattern = "{{API_ROUTE_HOST_PROD}}"
@@ -128,18 +135,21 @@ name = "desk-api-test"
 workers_dev = true
 
 [env.test.observability]
-enabled = true
+enabled = false
 
 [env.test.observability.logs]
-enabled = true
-head_sampling_rate = 1
-invocation_logs = true
-persist = true
+enabled = false
+head_sampling_rate = 0
+invocation_logs = false
+persist = false
+
+[env.test.triggers]
+crons = ["*/1 * * * *", "0 * * * *", "0 3 * * *"]
 
 [env.test.observability.traces]
 enabled = false
 head_sampling_rate = 1
-persist = true
+persist = false
 
 [env.test.observability.issue_detection]
 enabled = false
@@ -167,6 +177,8 @@ AGENT_DRIVEN_WIZARD = "{{AGENT_DRIVEN_WIZARD_TEST}}"
 INTEGRATION_CODE_MODE = "{{INTEGRATION_CODE_MODE_TEST}}"
 DESK_TRACE = "{{DESK_TRACE_TEST}}"
 DESK_LLM_DEBUG = "{{DESK_LLM_DEBUG_TEST}}"
+DESK_CONSOLE_LOG = "{{DESK_CONSOLE_LOG_TEST}}"
+DESK_DEBUG_D1 = "{{DESK_DEBUG_D1_TEST}}"
 EMBEDDING_DIMENSIONS = "{{EMBEDDING_DIMENSIONS_TEST}}"
 DESK_FROM_EMAIL = "{{DESK_FROM_EMAIL_TEST}}"
 CF_ACCOUNT_ID = "{{CF_ACCOUNT_ID}}"
@@ -177,7 +189,12 @@ HUBSPOT_OAUTH_CLIENT_ID = "{{HUBSPOT_OAUTH_CLIENT_ID_TEST}}"
 SHOPIFY_OAUTH_CLIENT_ID = "{{SHOPIFY_OAUTH_CLIENT_ID_TEST}}"
 META_APP_ID = "{{META_APP_ID_TEST}}"
 WHATSAPP_EMBEDDED_CONFIG_ID = "{{WHATSAPP_EMBEDDED_CONFIG_ID_TEST}}"
+WHATSAPP_CONNECT_ENABLED = "{{WHATSAPP_CONNECT_ENABLED_TEST}}"
+WHATSAPP_OPERATOR_MODE = "{{WHATSAPP_OPERATOR_MODE_TEST}}"
+WHATSAPP_DEBOUNCE_MS = "{{WHATSAPP_DEBOUNCE_MS_TEST}}"
+WA_MEDIA_MAX_FETCH_BYTES = "{{WA_MEDIA_MAX_FETCH_BYTES_TEST}}"
 META_GRAPH_VERSION = "{{META_GRAPH_VERSION_TEST}}"
+META_WEBHOOK_VERIFY_TOKEN = "{{META_WEBHOOK_VERIFY_TOKEN_TEST}}"
 LOGIN_OTP_BYPASS_EMAILS = "{{LOGIN_OTP_BYPASS_EMAILS_TEST}}"
 TURNSTILE_SITE_KEY = "{{TURNSTILE_SITE_KEY_TEST}}"
 

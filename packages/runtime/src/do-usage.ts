@@ -83,16 +83,15 @@ export async function assertOrgUsage(
   const rag = delta.ragCredits ?? RAG_METERING_CREDITS_PER_MESSAGE;
   const creditDelta = (delta.credits ?? 0) + (delta.messages ? rag : 0);
 
-  if (usage.messages_count + (delta.messages ?? 0) > limits.monthlyMessages) {
+  if (
+    limits.monthlyMessages > 0 &&
+    usage.messages_count + (delta.messages ?? 0) > limits.monthlyMessages
+  ) {
     return { ok: false, code: "usage_messages_exceeded" };
   }
 
-  const planRoom = limits.monthlyAiCredits - totalCredits(usage);
-  if (creditDelta <= planRoom) return { ok: true };
-  const walletNeed = creditDelta - Math.max(0, planRoom);
-  const wallet = await walletBalance(db, orgId);
-  if (wallet >= walletNeed) return { ok: true };
-  return { ok: false, code: "usage_credits_exceeded" };
+  // Provider inference is billed to the tenant, so Desk enforces messages only.
+  return { ok: true };
 }
 
 export async function recordOrgUsage(
@@ -116,10 +115,7 @@ export async function recordOrgUsage(
   const setup = delta.setupCredits ?? 0;
   const totalDelta = chat + setup + rag;
 
-  const planRoom = Math.max(0, limits.monthlyAiCredits - totalCredits(usage));
-  const toPlan = Math.min(totalDelta, planRoom);
-  const toWallet = totalDelta - toPlan;
-  if (toWallet > 0) await debitWallet(db, orgId, toWallet);
+  const toPlan = totalDelta;
 
   const planChat = Math.min(chat, toPlan);
   let remaining = toPlan - planChat;

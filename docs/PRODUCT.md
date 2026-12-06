@@ -9,7 +9,7 @@ Plataforma **Desk** de **Rekov Systems**: SaaS multi-tenant de **atención al cl
 | **Marketing** | `desk.rekov.co` — landing, `/plataforma`, precios, legal |
 | **App tenant** | Registro, panel, bots, documentos, integraciones, billing |
 | **Chat alojado** | `/chat/{orgSlug}` — usuario final |
-| **Runtime** | Workers + Durable Objects — conversaciones, RAG, tools HTTP/OpenAPI/MCP |
+| **Runtime actual (en migración)** | Workers + Durable Objects — conversaciones, RAG, tools HTTP/OpenAPI/MCP |
 | **Ops** | `ops-desk.rekov.co` — operación interna Rekov |
 
 **Mensaje:** asistente con **tus documentos y datos conectados**, **cupos y precio mensual claros**, **handoff a humanos** con contexto.
@@ -31,13 +31,15 @@ Identidad visual: [BRANDING.md](./BRANDING.md). Posicionamiento extendido: [POSI
 
 ## Planes
 
-**Starter**, **Growth**, **Business** — `packages/domain/src/plans.ts`. Precios USD en `packages/domain/src/marketing.ts`.
+**Starter**, **Growth**, **Business** — `packages/domain/src/plans.ts`. Precios objetivo USD en `packages/domain/src/marketing.ts`.
 
-| Plan | Precio | Créditos / mes | Mensajes / mes | Bots | Docs RAG | Asientos | Retención |
+| Plan | Precio | IA | Mensajes / mes | Bots | Docs RAG | Asientos | Retención |
 |------|--------|----------------|----------------|------|----------|----------|-----------|
-| **Starter** | $99 | 50 000 | 2 500 | 1 | 20 | 3 | 30 días |
-| **Growth** | $199 | 120 000 | 12 000 | 5 | 40 | 10 | 60 días |
-| **Business** | $589 | 480 000 | 50 000 | 25 | 120 | 35 | 90 días |
+| **Starter** | $19 | Cuenta del cliente | 2 500 | 1 | 20 | 3 | 30 días |
+| **Growth** | $49 | Cuenta del cliente | 12 000 | 5 | 40 | 10 | 60 días |
+| **Business** | $99 | Cuenta del cliente | 50 000 | 25 | 120 | 35 | 90 días |
+
+La IA debe usar las credenciales del proveedor que configure cada organización. Los precios de arriba son objetivos de migración; actualizar los productos y precios del checkout Creem es una tarea operativa separada.
 
 Integraciones HTTP/MCP/conectores: **todos los planes** (límites numéricos en `plans.ts`). Business añade shell enterprise y retención larga.
 

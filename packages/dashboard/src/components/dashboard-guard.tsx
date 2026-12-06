@@ -37,9 +37,10 @@ function formatTrialEnd(iso: string | null | undefined): string {
 export function DashboardGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const isOpsRoute = pathname?.startsWith("/dashboard/ops") ?? false;
   const [org, setOrg] = useState<OrgState | null>(null);
   const [member, setMember] = useState<MePayload | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(isOpsRoute);
 
   const serviceActive = org
     ? orgServiceActive(org.status, org.trial_ends_at ?? null)
@@ -48,6 +49,7 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
   const isSettings = pathname === "/dashboard/configuracion";
 
   useEffect(() => {
+    if (isOpsRoute) return;
     const token = localStorage.getItem("token");
     if (!token) {
       router.replace(`/login?next=${encodeURIComponent(pathname || "/dashboard")}`);
@@ -76,14 +78,19 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
         router.replace("/login");
       })
       .finally(() => setReady(true));
-  }, [pathname, router]);
+  }, [pathname, router, isOpsRoute]);
 
   useEffect(() => {
+    if (isOpsRoute) return;
     if (!member || !pathname || !serviceActive) return;
     if (!routeAllowed(member, pathname)) {
       router.replace(defaultPanelHome(member));
     }
-  }, [member, pathname, serviceActive, router]);
+  }, [member, pathname, serviceActive, router, isOpsRoute]);
+
+  if (isOpsRoute) {
+    return children;
+  }
 
   const trialBanner = onTrial ? (
     <p className="border-b border-[var(--border)] bg-amber-50 px-4 py-2 text-center text-xs text-amber-950 sm:px-6">
@@ -105,14 +112,23 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
 
   if (!ready) {
     return (
-      <p className="px-6 py-10 text-sm text-[var(--muted)]">Cargando panel…</p>
+      <div className="dashboard-canvas">
+        <p className="shell-dashboard py-10 text-sm text-[var(--muted)]">Cargando panel…</p>
+      </div>
     );
   }
+
+  const shellClass = [
+    "dashboard-canvas flex min-h-dvh flex-col",
+    isSettings || serviceActive ? "" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <MemberAccessProvider value={member}>
     <NativeInventoryProvider>
-      <div className={isSettings ? "min-h-screen bg-[var(--background)]" : undefined}>
+      <div className={shellClass}>
         {isSettings ? (
           <>
             <DashboardSettingsHeader />
@@ -126,18 +142,20 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
           </>
         ) : (
           <>
-            <header className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--muted-bg)]/50 px-4 py-2.5 sm:px-6">
-              <p className="text-sm text-[var(--muted)]">
-                <Link href="/dashboard/billing" className="underline underline-offset-2">
+            <header className="nav-dark">
+              <div className="shell flex items-center justify-between gap-2 py-3">
+              <p className="text-sm text-[var(--desk-muted)]">
+                <Link href="/dashboard/billing" className="text-white underline underline-offset-2">
                   Elegir plan
                 </Link>
               </p>
-              <DashboardProfileMenu />
+              <DashboardProfileMenu variant="dark" />
+              </div>
             </header>
             {pendingBanner}
           </>
         )}
-        {children}
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
     </NativeInventoryProvider>
     </MemberAccessProvider>

@@ -11,6 +11,8 @@ import {
 } from "@chatbot/domain";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PromptDialog } from "@/components/prompt-dialog";
+import { DashboardShell } from "@/components/shell";
+import { DashboardPageHeader } from "@/components/dashboard-page-header";
 
 type Fulfillment = {
   mode: "pickup" | "delivery";
@@ -33,6 +35,14 @@ type Order = {
   fulfillment_json: string | null;
   lines_json: string | null;
   ops_log_json: string | null;
+  invoice_status?: "processing" | "submitted" | "failed" | null;
+  jcflow_document_id?: string | null;
+  invoice_prefix?: string | null;
+  invoice_number?: string | null;
+  invoice_qr_url?: string | null;
+  invoice_dian_status?: string | null;
+  invoice_cufe?: string | null;
+  invoice_error?: string | null;
   created_at: string;
 };
 
@@ -114,6 +124,7 @@ export default function OrdersPage() {
   const [editPhone, setEditPhone] = useState("");
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
+  const [retryingInvoice, setRetryingInvoice] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -159,6 +170,21 @@ export default function OrdersPage() {
     [load],
   );
 
+  async function retryInvoice(orderId: string) {
+    setRetryingInvoice(true);
+    setError(null);
+    try {
+      await api(`/v1/admin/sales-orders/${encodeURIComponent(orderId)}/jcflow/retry`, {
+        method: "POST",
+      });
+      await load();
+    } catch {
+      setError("No se pudo reintentar la factura. Revisa la configuración de facturación y los datos del comprador.");
+    } finally {
+      setRetryingInvoice(false);
+    }
+  }
+
   useEffect(() => {
     void api<{ org?: { timezone?: string } }>("/v1/admin/account")
       .then((d) => {
@@ -186,14 +212,21 @@ export default function OrdersPage() {
     setEditPhone(f?.phone ?? "");
   }, [selected]);
 
-  return (
-    <main className="mx-auto max-w-2xl px-6 py-8">
-      <h1 className="text-xl font-semibold">Ventas</h1>
-      <p className="mt-1 text-xs text-[var(--muted)]">
-        Pedidos pagados y su estado (incluye cancelados; no suman en métricas de ingreso).
-      </p>
+  const paidCount = orders.filter((o) => o.status === "paid" || o.status === "fulfilled").length;
 
-      <div className="mt-4 flex flex-wrap gap-2">
+  return (
+    <DashboardShell>
+      <DashboardPageHeader
+        title="Ventas"
+        meta="Pedidos y estado de entrega · los cancelados no suman en ingresos"
+      >
+        <span className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs text-[var(--muted)]">
+          {orders.length} en lista · {paidCount} pagados/entregados
+        </span>
+      </DashboardPageHeader>
+
+      <div className="surface-card mb-6 p-4">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => {
@@ -206,7 +239,7 @@ export default function OrdersPage() {
           className={[
             "rounded-full px-3 py-1 text-xs border",
             todayOnly
-              ? "border-[var(--foreground)] bg-[var(--foreground)] text-[var(--background)]"
+              ? "border-[var(--primary)] bg-[var(--primary)] text-white"
               : "border-[var(--border)] text-[var(--muted)]",
           ].join(" ")}
         >
@@ -227,7 +260,7 @@ export default function OrdersPage() {
             className={[
               "rounded-full px-3 py-1 text-xs border",
               deliveryFilter === id
-                ? "border-[var(--foreground)] bg-[var(--foreground)] text-[var(--background)]"
+                ? "border-[var(--primary)] bg-[var(--primary)] text-white"
                 : "border-[var(--border)] text-[var(--muted)]",
             ].join(" ")}
           >
@@ -269,10 +302,12 @@ export default function OrdersPage() {
           </select>
         </label>
       </div>
+      </div>
 
-      <ul className="mt-6 space-y-2">
+      <div className="grid gap-6 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)] lg:items-start">
+      <ul className="space-y-2 lg:pr-1">
         {orders.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">No hay pedidos con estos filtros.</p>
+          <li className="surface-card p-6 text-sm text-[var(--muted)]">No hay pedidos con estos filtros.</li>
         ) : null}
         {orders.map((o) => {
           const fulfillment = parseFulfillment(o.fulfillment_json);
@@ -286,7 +321,12 @@ export default function OrdersPage() {
               <button
                 type="button"
                 onClick={() => setSelectedId(o.id)}
-                className="w-full rounded-md border border-[var(--border)] px-4 py-3 text-left text-sm hover:bg-[var(--muted-bg)]"
+                className={[
+                  "w-full rounded-[var(--radius-md)] border px-4 py-3 text-left text-sm transition-colors",
+                  selectedId === o.id
+                    ? "border-[var(--primary)] bg-[var(--brand-50)]"
+                    : "border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/30",
+                ].join(" ")}
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-medium">
@@ -312,13 +352,13 @@ export default function OrdersPage() {
         })}
       </ul>
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-4 sm:items-center"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-lg">
+      <div className="min-w-0 lg:sticky lg:top-[var(--dashboard-sticky-top)] lg:self-start">
+        {selected ? (
+          <div
+            className="surface-card p-5"
+            role="region"
+            aria-label="Detalle del pedido"
+          >
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-base font-semibold">
                 Venta {selected.public_ref ?? selected.id.slice(0, 8)}
@@ -340,6 +380,27 @@ export default function OrdersPage() {
               {formatOrderStatus(selected.status)} ·{" "}
               {formatOrgDateTime(selected.created_at, orgTimezone)}
             </p>
+            {selected.invoice_status ? (
+              <div className="mt-4 rounded-md border border-[var(--border)] p-3 text-sm">
+                <p className="font-medium">Factura electrónica</p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  {selected.invoice_status === "submitted" ? "Enviada al servicio de facturación" :
+                    selected.invoice_status === "processing" ? "En proceso" : "Error de emisión"}
+                  {selected.jcflow_document_id ? ` · Documento ${selected.jcflow_document_id}` : ""}
+                </p>
+                {selected.invoice_prefix || selected.invoice_number ? <p className="mt-1 text-xs">Numeración: {selected.invoice_prefix ?? ""}{selected.invoice_number ?? ""}</p> : null}
+                {selected.invoice_dian_status ? <p className="mt-1 text-xs text-[var(--muted)]">Estado DIAN: {selected.invoice_dian_status}</p> : null}
+                {selected.invoice_cufe ? <p className="mt-1 break-all text-[10px]">CUFE: {selected.invoice_cufe}</p> : null}
+                {selected.invoice_qr_url ? <a className="mt-1 block text-xs underline" href={selected.invoice_qr_url} target="_blank" rel="noreferrer">Consultar QR DIAN</a> : null}
+                {selected.invoice_error ? <p className="mt-1 text-xs text-red-700">{selected.invoice_error}</p> : null}
+                {selected.invoice_status === "failed" && selected.status === "paid" ? (
+                  <button type="button" disabled={retryingInvoice} onClick={() => void retryInvoice(selected.id)}
+                    className="mt-3 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs disabled:opacity-50">
+                    {retryingInvoice ? "Reintentando…" : "Reintentar emisión"}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {formatLines(selected.lines_json) ? (
               <p className="mt-3 text-xs text-[var(--muted)]">
                 {formatLines(selected.lines_json)}
@@ -480,8 +541,13 @@ export default function OrdersPage() {
               </div>
             ) : null}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="surface-card flex min-h-[16rem] items-center justify-center p-8 text-center text-sm text-[var(--muted)]">
+            Selecciona un pedido de la lista para ver el detalle y las acciones.
+          </div>
+        )}
+      </div>
+      </div>
 
       {error && (
         <p className="mt-4 text-xs text-red-600" role="alert">{error}</p>
@@ -517,6 +583,6 @@ export default function OrdersPage() {
           void patchOrder(id, { note });
         }}
       />
-    </main>
+    </DashboardShell>
   );
 }

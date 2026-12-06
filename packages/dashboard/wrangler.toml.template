@@ -11,6 +11,14 @@ name = "desk-dashboard-test"
 pattern = "{{DESK_APP_HOST_TEST}}"
 custom_domain = true
 
+[[env.test.routes]]
+pattern = "*.test.desk.rekov.co/*"
+zone_name = "rekov.co"
+
 [[routes]]
 pattern = "{{DESK_APP_HOST_PROD}}"
 custom_domain = true
+
+[[routes]]
+pattern = "*.desk.rekov.co/*"
+zone_name = "rekov.co"

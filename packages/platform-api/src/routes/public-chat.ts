@@ -13,6 +13,7 @@ import { clientIp, rateLimitPublic } from "../middleware/rate-limit";
 import { requirePublishableBot } from "../lib/public-api-key";
 import { loadPublicChatByOrgSlug } from "../lib/public-chat-resolve";
 import {
+  closeExpiredVisitorConversations,
   fetchConversationState,
   findResumableConversation,
   initConversationDo,
@@ -147,6 +148,7 @@ export function registerPublicChatRoutes(app: Hono<AppEnv>): void {
     }
 
     const bot = gate.bot;
+    await closeExpiredVisitorConversations(c.env, bot.orgId, bot.botId, visitorId);
     let conversation = await findResumableConversation(
       c.env.DB,
       bot.orgId,
@@ -161,7 +163,7 @@ export function registerPublicChatRoutes(app: Hono<AppEnv>): void {
       const conversationId = randomId();
       try {
         await c.env.DB.prepare(
-          `INSERT INTO conversations (id, org_id, bot_id, visitor_id, phase)
+          `INSERT OR IGNORE INTO conversations (id, org_id, bot_id, visitor_id, phase)
            VALUES (?, ?, ?, ?, 'automated')`,
         )
           .bind(conversationId, bot.orgId, bot.botId, visitorId)
@@ -193,7 +195,14 @@ export function registerPublicChatRoutes(app: Hono<AppEnv>): void {
           }
         }
 
-        conversation = { id: conversationId, phase: "automated" };
+        conversation =
+          (await findResumableConversation(
+            c.env.DB,
+            bot.orgId,
+            bot.botId,
+            visitorId,
+          )) ?? null;
+        if (!conversation) throw new Error("visitor_conversation_create_failed");
 
         const welcomeRow = await c.env.DB.prepare(
           `SELECT welcome_message FROM bots WHERE id = ?`,

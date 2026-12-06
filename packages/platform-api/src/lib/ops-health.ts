@@ -24,7 +24,6 @@ export type OpsSignalRow = {
   duration_ms: number | null;
   credits: number | null;
   summary: string;
-  detail_json: string;
   org_name?: string | null;
   org_slug?: string | null;
 };
@@ -114,7 +113,7 @@ export async function fetchOpsSignalEvents(
 
   const rows = await env.DB.prepare(
     `SELECT e.id, e.created_at, e.severity, e.category, e.code, e.org_id, e.bot_id,
-            e.conversation_id, e.request_id, e.duration_ms, e.credits, e.summary, e.detail_json,
+            e.conversation_id, e.request_id, e.duration_ms, e.credits, e.summary,
             o.name as org_name, o.slug as org_slug
      FROM ops_signal_events e
      LEFT JOIN orgs o ON o.id = e.org_id
@@ -181,7 +180,10 @@ export async function fetchOpsHealthOverview(env: Env) {
   const costBand = ECONOMICS_USD_PER_1K_CREDITS.realisticAllIn;
   const variableUsd = economics.estimatedVariableCostUsd;
   const fixedUsd = active.reduce(
-    (s, o) => s + ECONOMICS_FIXED_USD_PER_ORG[planFromSlug(o.plan_slug) as PlanSlug],
+    (s, o) => {
+      const plan = planFromSlug(o.plan_slug) as PlanSlug;
+      return s + (plan === "trial" ? 0 : ECONOMICS_FIXED_USD_PER_ORG[plan]);
+    },
     0,
   );
   const creemUsd = creemFeeUsd(economics.mrrUsd);

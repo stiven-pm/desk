@@ -52,7 +52,12 @@ OPTIONAL_CREEM_WALLET_KEYS = (
 
 OPTIONAL_WHATSAPP_AND_AUTH_KEYS = (
     "META_APP_ID",
+    "META_APP_SECRET",
+    "META_WEBHOOK_VERIFY_TOKEN",
     "WHATSAPP_EMBEDDED_CONFIG_ID",
+    "WHATSAPP_CONNECT_ENABLED",
+    "WHATSAPP_OPERATOR_MODE",
+    "WHATSAPP_DEBOUNCE_MS",
     "META_GRAPH_VERSION",
     "LOGIN_OTP_BYPASS_EMAILS",
 )
@@ -62,7 +67,10 @@ OPTIONAL_TURNSTILE_KEYS = ("TURNSTILE_SITE_KEY",)
 OPTIONAL_DEFAULTS = {
     "CHATBOT_ENV": ("production", "test"),
     "SIGNUPS_OPEN": ("true", "true"),
-    "WORKERS_AI_CHAT_MODEL": ("@cf/zai-org/glm-5.3-flash", "@cf/zai-org/glm-5.3-flash"),
+    "WORKERS_AI_CHAT_MODEL": (
+        "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+        "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    ),
     "WORKERS_AI_EMBEDDING_MODEL": ("@cf/baai/bge-m3", "@cf/baai/bge-m3"),
     "LLM_REQUEST_TIMEOUT_MS": ("45000", "45000"),
     "LLM_STREAM_ENABLED": ("true", "true"),
@@ -70,8 +78,11 @@ OPTIONAL_DEFAULTS = {
     "AGENT_FLOW_TOOLS": ("1", "1"),
     "AGENT_DRIVEN_WIZARD": ("1", "1"),
     "INTEGRATION_CODE_MODE": ("1", "1"),
-    "DESK_TRACE": ("0", "1"),
+    "DESK_TRACE": ("1", "1"),
     "DESK_LLM_DEBUG": ("0", "1"),
+    "DESK_CONSOLE_LOG": ("0", "all"),
+    "DESK_DEBUG_D1": ("1", "1"),
+    "WA_MEDIA_MAX_FETCH_BYTES": ("2500000", "2500000"),
 }
 
 
@@ -100,6 +111,42 @@ def host_from_url(url: str, key: str) -> str:
     if not h:
         raise SystemExit(f"Invalid URL for {key}: {url}")
     return h
+
+
+def ops_embedded_in_main_dashboard(url: str) -> bool:
+    """Ops UI lives under the main app (e.g. /dashboard/ops), not a separate host."""
+    if not url:
+        return False
+    parsed = urlparse(url if "://" in url else f"https://{url}")
+    path = (parsed.path or "").strip("/")
+    return path.startswith("dashboard/ops") or path == "ops"
+
+
+def resolve_ops_standalone_host(env: dict[str, str], label: str) -> str:
+    """Host for the separate Rekov control dashboard Worker, when configured."""
+    standalone = (env.get("OPS_STANDALONE_URL") or env.get("OPS_DASHBOARD_URL") or "").strip()
+    if standalone:
+        return host_from_url(standalone, "OPS_STANDALONE_URL")
+    ops = (env.get("NEXT_PUBLIC_OPS_APP_URL") or env.get("OPS_APP_URL") or "").strip()
+    if ops_embedded_in_main_dashboard(ops):
+        return ""
+    if ops:
+        return host_from_url(ops, "OPS_APP_URL")
+    return ""
+
+
+def wrangler_custom_domain_block(host: str, indent: str) -> str:
+    if not host:
+        return ""
+    # The customer dashboard owns a wildcard route over *.desk.rekov.co.
+    # Use a more-specific zone route so the control Worker wins for this host.
+    return f"\n{indent}[[routes]]\npattern = \"{host}/*\"\nzone_name = \"rekov.co\"\n"
+
+
+def wrangler_test_custom_domain_block(host: str) -> str:
+    if not host:
+        return ""
+    return f"\n[[env.test.routes]]\npattern = \"{host}/*\"\nzone_name = \"rekov.co\"\n"
 
 
 def missing(keys: list[str], env: dict[str, str], label: str) -> list[str]:
@@ -192,15 +239,23 @@ def render_dashboard(m: dict[str, str], prod: dict[str, str], test: dict[str, st
     (ROOT / "packages/dashboard/wrangler.toml").write_text(substitute(tpl, dm))
     print("wrote packages/dashboard/wrangler.toml")
 
+    ops_prod_host = resolve_ops_standalone_host(prod, "production")
+    ops_test_host = resolve_ops_standalone_host(test, "test")
     om = {
         **dm,
-        "OPS_APP_HOST_PROD": host_from_url(
-            prod.get("NEXT_PUBLIC_OPS_APP_URL") or prod["OPS_APP_URL"], "OPS_APP_URL"
-        ),
-        "OPS_APP_HOST_TEST": host_from_url(
-            test.get("NEXT_PUBLIC_OPS_APP_URL") or test["OPS_APP_URL"], "OPS_APP_URL"
-        ),
+        "OPS_ROUTES_PROD": wrangler_custom_domain_block(ops_prod_host, ""),
+        "OPS_ROUTES_TEST": wrangler_test_custom_domain_block(ops_test_host),
     }
+    if not ops_prod_host:
+        print(
+            "ops-dashboard: embedded in main app — no custom domain on desk-ops-dashboard (prod)",
+            file=sys.stderr,
+        )
+    if not ops_test_host:
+        print(
+            "ops-dashboard: embedded in main app — no custom domain on desk-ops-dashboard (test)",
+            file=sys.stderr,
+        )
     tpl = (ROOT / "packages/ops-dashboard/wrangler.toml.template").read_text()
     (ROOT / "packages/ops-dashboard/wrangler.toml").write_text(substitute(tpl, om))
     print("wrote packages/ops-dashboard/wrangler.toml")

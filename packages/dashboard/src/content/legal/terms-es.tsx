@@ -26,7 +26,7 @@ export function TermsOfServiceEs() {
           tener facultad para obligarla.
         </p>
         <p className="mt-3">
-          <strong>Quién cobra y responde.</strong> Suscripciones y cargos de wallet los factura {e.legalName} a través
+          <strong>Quién cobra y responde.</strong> Suscripciones y recargas de saldo prepago las factura {e.legalName} a través
           de nuestro procesador de pagos en dólares estadounidenses, salvo acuerdo escrito distinto. {e.legalName} es
           la contraparte contractual del Servicio. Tú eres responsable de impuestos, declaraciones y cumplimiento
           aplicable a tu negocio y a tus usuarios finales.
@@ -80,7 +80,7 @@ export function TermsOfServiceEs() {
           <li>
             Al registrarte puedes usar el Servicio durante {TRIAL_DURATION_DAYS} días de prueba con cupos reducidos
             (sin tarjeta). Tras ese periodo, o si activas un plan de pago antes, rigen los límites del plan vigente.
-            Sin plan de pago activo al vencer la prueba, el chat de visitantes y las APIs operativas quedan suspendidos
+            Sin plan de pago activo al vencer la prueba, el chat público y las APIs operativas quedan suspendidos
             hasta que elijas un plan.
           </li>
           <li>
@@ -90,7 +90,7 @@ export function TermsOfServiceEs() {
           <li>
             <strong>Política de reembolso:</strong> salvo ley imperativa de consumo,{" "}
             <strong>todas las cuotas son no reembolsables</strong>, incluidos periodos parciales, cupos de mensajes o
-            créditos no usados y recargas de wallet. Contracargos sin contactarnos antes pueden implicar suspensión.
+            créditos no usados y recargas de saldo prepago. Contracargos sin contactarnos antes pueden implicar suspensión.
           </li>
           <li>Los cambios de precio aplican en la renovación siguiente tras aviso a contactos de facturación.</li>
           <li>Un acuerdo enterprise firmado por escrito puede sustituir esta sección.</li>

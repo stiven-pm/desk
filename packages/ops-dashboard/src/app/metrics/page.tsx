@@ -8,12 +8,8 @@ type Overview = {
   orgCount: number;
   activeOrgCount: number;
   mrrUsd: number;
-  meteredCreditsMonth: number;
   messagesMonth: number;
-  estimatedVariableCostUsd: number;
   periodStart: string;
-  note: string;
-  costBands: Record<string, number>;
 };
 
 export default function OpsMetricsPage() {
@@ -34,9 +30,10 @@ export default function OpsMetricsPage() {
 
   return (
     <OpsShell>
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="ops-page">
+        <div className="ops-page-head"><div><p className="ops-eyebrow">RESUMEN DE PLATAFORMA</p><h1>Hola, Rekov</h1><p className="ops-page-subtitle">Actividad, consumo y economía de Desk en un solo lugar.</p></div><span className="ops-online"><i /> Plataforma activa</span></div>
         <p className="max-w-3xl text-sm leading-relaxed text-[var(--ops-muted)]">
-          MRR, costes estimados y cupos. Para errores IA/API, p95 de créditos y latencia, abre{" "}
+          MRR, empresas activas y mensajes procesados. Para errores y latencia, abre{" "}
           <a href="/health" className="underline">
             Salud
           </a>
@@ -49,36 +46,15 @@ export default function OpsMetricsPage() {
           <p className="mt-8 text-sm text-[var(--ops-muted)]">Cargando…</p>
         )}
         {data && (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="ops-metric-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card label="MRR activo (USD)" value={`$${data.mrrUsd.toFixed(0)}`} />
             <Card label="Empresas activas" value={String(data.activeOrgCount)} />
             <Card
               label="Mensajes (mes)"
               value={data.messagesMonth.toLocaleString("es")}
             />
-            <Card
-              label="Créditos medidos"
-              value={data.meteredCreditsMonth.toLocaleString("es")}
-            />
-            <Card
-              label="IA variable est. (interno)"
-              value={`$${data.estimatedVariableCostUsd.toFixed(2)}`}
-            />
             <Card label="Periodo" value={data.periodStart} />
           </div>
-        )}
-        {data && (
-          <section className="mt-10 rounded-[var(--ops-radius)] border border-[var(--ops-border)] bg-white p-5 text-sm">
-            <h2 className="font-medium">Bandas USD / 1k créditos (planificación)</h2>
-            <ul className="mt-3 space-y-1 text-[var(--ops-muted)]">
-              {Object.entries(data.costBands).map(([k, v]) => (
-                <li key={k}>
-                  <span className="font-mono text-xs">{k}</span>: ${v}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-4 text-xs text-[var(--ops-muted)]">{data.note}</p>
-          </section>
         )}
       </main>
     </OpsShell>

@@ -43,6 +43,9 @@ function normalizeBlocks(payload: DeskUiPayload): DeskUiBlock[] {
         type: "product_catalog",
         buttonLabel: String(b.buttonLabel ?? "Ver productos").slice(0, 80),
         items: b.items.slice(0, 24),
+        ...(Number.isInteger(b.nextPageOffset) && b.nextPageOffset! >= 0
+          ? { nextPageOffset: Math.min(23, b.nextPageOffset!) }
+          : {}),
       });
     } else if (b.type === "cart" && b.lines?.length) {
       blocks.push({

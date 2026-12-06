@@ -72,8 +72,8 @@ export const COMMERCE_TOOL_NAMES = [
 export type CommerceToolName = (typeof COMMERCE_TOOL_NAMES)[number];
 
 export const BUYER_REQUIRED: Record<CommerceBuyerType, string[]> = {
-  natural_person: ["name", "documentId", "phone", "city", "address"],
-  company: ["companyName", "taxId", "name", "phone", "city", "address"],
+  natural_person: ["name", "documentId", "email", "phone", "city", "address"],
+  company: ["companyName", "taxId", "name", "email", "phone", "city", "address"],
 };
 
 export function buyerFieldsForType(

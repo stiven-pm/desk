@@ -16,6 +16,7 @@ import { registerAdminCommerceRoutes } from "./routes/admin-commerce";
 import { registerAdminDeskIntegrationRoutes } from "./routes/admin-desk-integrations";
 import { registerPublicCommerceRoutes } from "./routes/public-commerce";
 import { registerPublicChatRoutes } from "./routes/public-chat";
+import { registerPublicMarketingGuideRoutes } from "./routes/public-marketing-guide";
 import { registerPublicStorefrontRoutes } from "./routes/public-storefront";
 import { registerInternalCommerceRoutes } from "./routes/internal-commerce";
 import { registerOAuthRoutes } from "./routes/oauth";
@@ -24,8 +25,10 @@ import { registerCatalogAssetRoutes } from "./routes/catalog-assets";
 import { registerAdminSetupAgentRoutes } from "./routes/admin-setup-agent";
 import { registerAdminAccountRoutes } from "./routes/admin-account";
 import { registerAdminWebRoutes } from "./routes/admin-web";
+import { registerAdminWhatsAppRoutes } from "./routes/admin-whatsapp";
+import { registerAdminAiSettingsRoutes } from "./routes/admin-ai-settings";
+import { registerAdminJcflowSettingsRoutes } from "./routes/admin-jcflow-settings";
 import { json } from "./lib/http";
-import { logStructured } from "./lib/analytics";
 import { activeSubscriptionMiddleware } from "./middleware/active-subscription";
 import { opsApiTelemetryMiddleware } from "./middleware/ops-api-telemetry";
 import { recordOpsSignal } from "@chatbot/runtime/ops-telemetry";
@@ -50,6 +53,9 @@ export function createApp(): Hono<AppEnv> {
   registerAuthRoutes(app);
   registerAdminRoutes(app);
   registerAdminWebRoutes(app);
+  registerAdminWhatsAppRoutes(app);
+  registerAdminAiSettingsRoutes(app);
+  registerAdminJcflowSettingsRoutes(app);
   registerAdminAccountRoutes(app);
   registerAdminIntegrationRoutes(app);
   registerAdminCommerceRoutes(app);
@@ -60,6 +66,7 @@ export function createApp(): Hono<AppEnv> {
   registerCatalogAssetRoutes(app);
   registerPublicRoutes(app);
   registerPublicChatRoutes(app);
+  registerPublicMarketingGuideRoutes(app);
   registerPublicStorefrontRoutes(app);
   registerPublicCommerceRoutes(app);
   registerInternalCommerceRoutes(app);
@@ -73,17 +80,15 @@ export function createApp(): Hono<AppEnv> {
 
   app.onError((err, c) => {
     const requestId = c.get("requestId") as string | undefined;
-    logStructured("error", {
-      message: err.message,
-      request_id: requestId,
-    });
     void recordOpsSignal(c.env.DB, {
       severity: "error",
       category: "api",
       code: "unhandled_exception",
-      summary: err.message.slice(0, 200),
+      // Keep client and provider data out of Worker logs and Ops telemetry.
+      // The request ID can be used to correlate this generic failure safely.
+      summary: "Unhandled API exception",
       requestId: requestId ?? null,
-      detail: { stack: err.stack?.slice(0, 500) },
+      detail: { errorName: err.name },
     });
     return c.json({ error: "request_failed", code: "request_failed", request_id: requestId ?? null }, 500);
   });

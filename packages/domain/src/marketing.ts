@@ -1,6 +1,6 @@
 import type { PlanSlug } from "./plans";
 import { PLAN_LIMITS } from "./plans";
-import { illustrativeChatsPerMonth, USAGE_METERING_COPY } from "./usage-metering";
+import { USAGE_METERING_COPY } from "./usage-metering";
 
 export interface PlanMarketing {
   slug: PlanSlug;
@@ -13,16 +13,16 @@ export interface PlanMarketing {
 }
 
 export const PRICING_PRODUCT_LINE =
-  "Menos consultas repetidas en tu web: IA con tus documentos, checkout cuando aplica e integración a tus sistemas con setup inicial en todos los planes — precio mensual fijo.";
+  "Atención y operaciones automatizadas con tu propia IA, WhatsApp, documentos e integraciones. Desk cobra por infraestructura y capacidades.";
 
 export const INTEGRATIONS_SETUP_LINE =
-  "Cada empresa conecta sus propios sistemas (API, MCP, conectores o tienda Desk). Incluimos setup inicial en Starter, Growth y Business hasta dejar operativa la primera conexión acordada contigo.";
+  "Cada empresa conecta sus propios sistemas (API, conectores o tienda Desk). En Starter, Growth y Business incluimos setup inicial contigo hasta dejar operativa la primera conexión acordada.";
 
 export const AVAILABILITY_LINE =
-  "Disponibilidad en best effort: sin SLA de uptime en planes estándar; el servicio depende principalmente de Cloudflare (Workers, D1, Workers AI).";
+  "En planes estándar no hay porcentaje de uptime garantizado en contrato; el servicio corre en infraestructura de nube gestionada.";
 
 export const SERVICE_CREDIT_LINE =
-  "Si un incidente nuestro te afectó de forma relevante, podemos acreditar créditos de wallet a criterio de Rekov (impacto, duración, historial) — no hay tabla automática en self-serve; enterprise puede pactar reglas por escrito.";
+  "Si un incidente nuestro te afectó de forma relevante, podemos reconocer un saldo a favor a criterio de Rekov (impacto, duración, historial). En Enterprise pueden pactarse reglas por escrito.";
 
 export const TEAM_SEATS_LINE =
   "Asientos de panel incluidos: admins configuran; agentes solo bandeja y métricas.";
@@ -32,82 +32,85 @@ function seatHighlight(slug: PlanSlug): string {
   return `${n} asientos de panel (admins + agentes con login propio)`;
 }
 
-function msgHighlight(slug: PlanSlug): string {
-  const n = PLAN_LIMITS[slug].monthlyMessages.toLocaleString("es");
-  const chats = illustrativeChatsPerMonth(slug, 5).toLocaleString("es");
-  return `${n} mensajes de visitantes al mes (≈ ${chats} chats si escriben ~5 veces)`;
+function msgHighlight(): string {
+  return "Mensajes ilimitados";
 }
 
 export const PLAN_MARKETING: PlanMarketing[] = [
   {
     slug: "starter",
     name: "Starter",
-    priceUsd: 99,
+    priceUsd: 19,
     tagline: "Deja de responder lo mismo en la web.",
     forWho:
       "Un negocio con consultas de pedidos, stock o horarios que hoy caen en WhatsApp o correo.",
     highlights: [
-      msgHighlight("starter"),
+      msgHighlight(),
       "Setup inicial de integración con tu stack",
-      `${PLAN_LIMITS.starter.monthlyAiCredits.toLocaleString("es")} créditos de procesamiento incluidos`,
+      "Conecta tu propia IA: Gemini, Claude, OpenAI o API compatible",
+      "Conecta el WhatsApp de tu negocio",
       seatHighlight("starter"),
       `Hasta ${PLAN_LIMITS.starter.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.starter.logRetentionDays} días`,
     ],
-    overageNote: "Sin mensajes: sube de plan. Sin créditos: packs prepago en Facturación.",
+    overageNote: "Facturación electrónica JCFlow disponible desde Growth.",
   },
   {
     slug: "growth",
     name: "Growth",
-    priceUsd: 199,
+    priceUsd: 49,
     tagline: "Volumen diario en la web y datos de tu operación conectados.",
     forWho:
       "Equipos que ya usan el chat a diario y necesitan ERP, tienda o API en las respuestas.",
     highlights: [
-      msgHighlight("growth"),
+      msgHighlight(),
       "Setup inicial de integración con tu stack",
-      `${PLAN_LIMITS.growth.monthlyAiCredits.toLocaleString("es")} créditos de procesamiento`,
+      "Conecta tu propia IA: Gemini, Claude, OpenAI o API compatible",
+      "Conecta el WhatsApp de tu negocio",
       seatHighlight("growth"),
+      `${PLAN_LIMITS.growth.monthlyInvoiceDocuments} facturas electrónicas al mes incluidas`,
       `Hasta ${PLAN_LIMITS.growth.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.growth.logRetentionDays} días`,
     ],
-    overageNote: "Picos de temporada: créditos extra o plan superior.",
+    overageNote: "Puedes comprar paquetes adicionales de facturas electrónicas.",
   },
   {
     slug: "business",
     name: "Business",
-    priceUsd: 589,
+    priceUsd: 99,
     tagline: "Alto volumen, historial largo, integraciones al tope.",
     forWho:
       "Equipos grandes con mucho tráfico en el chat web y conexiones exigentes a su operación.",
     highlights: [
-      msgHighlight("business"),
+      msgHighlight(),
       "Setup inicial de integración con tu stack",
-      `${PLAN_LIMITS.business.monthlyAiCredits.toLocaleString("es")} créditos de procesamiento`,
+      "Conecta tu propia IA: Gemini, Claude, OpenAI o API compatible",
+      "Conecta el WhatsApp de tu negocio",
       seatHighlight("business"),
+      `${PLAN_LIMITS.business.monthlyInvoiceDocuments} facturas electrónicas al mes incluidas`,
       `Hasta ${PLAN_LIMITS.business.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.business.logRetentionDays} días`,
     ],
-    overageNote: "Volumen extremo: contact@rekov.co (enterprise).",
+    overageNote: "Puedes comprar paquetes adicionales de facturas electrónicas.",
   },
 ];
 
 export const PRICING_FAQ = [
   {
-    q: "¿Mensaje o conversación?",
-    a: USAGE_METERING_COPY.visitorMessage + " " + USAGE_METERING_COPY.notConversationBilling,
+    q: "¿Hay límite de mensajes?",
+    a: "No. Los planes incluyen mensajes ilimitados. Conectas tus propias cuentas de IA y WhatsApp; Desk cobra por la infraestructura y las capacidades del plan.",
   },
   {
-    q: "¿Qué son los créditos de procesamiento?",
-    a: USAGE_METERING_COPY.processingCredit + " " + USAGE_METERING_COPY.ragPerMessage,
+    q: "¿Cómo se cobra el consumo de IA?",
+    a: "Conectas tu propia cuenta de Gemini, Claude, OpenAI o una API compatible. Desk proporciona la infraestructura y no cobra por modelo ni por créditos de IA.",
   },
   {
-    q: "¿Puedo quedarme sin cupo si el chat es largo?",
-    a: USAGE_METERING_COPY.twoLimits,
+    q: "¿Puedo quedarme sin mensajes?",
+    a: "No. Todos los planes incluyen mensajes ilimitados. El uso de IA depende de la cuenta del proveedor que conectes.",
   },
   {
     q: "¿Me van a cobrar de más si hay un mes fuerte?",
-    a: "Cuota fija al mes por Desk. No cobramos por minuto ni por resolución. Si te pasas de mensajes, subes de plan; si te pasas de créditos, packs opcionales.",
+    a: "Cuota fija mensual por infraestructura Desk. No cobramos por modelo ni por mensaje.",
   },
   {
     q: "¿Qué incluye el precio de Desk?",
@@ -122,7 +125,7 @@ export const PRICING_FAQ = [
     a: AVAILABILITY_LINE + " Detalle: /legal/disponibilidad. Uptime garantizado solo bajo contrato enterprise.",
   },
   {
-    q: "¿Compensan con créditos si hay caídas?",
+    q: "¿Qué pasa si hay una caída?",
     a: SERVICE_CREDIT_LINE,
   },
   {
@@ -131,11 +134,11 @@ export const PRICING_FAQ = [
   },
   {
     q: "¿Compiten con empresas que quieren millones de chats?",
-    a: "Desk está pensado para PYMEs y equipos con hasta decenas de miles de mensajes al mes (plan Business ~50k). Volúmenes de contact center masivo son otro tipo de proyecto.",
+    a: "Desk está pensado para PYMEs y equipos que quieren automatizar atención y operaciones sin pagar por mensaje. Contact centers masivos requieren una arquitectura a medida.",
   },
   {
     q: "¿Por qué no un chatbot barato?",
-    a: "Porque resuelve pedidos y políticas con tus documentos y sistemas — y un humano puede tomar el hilo — con un tope mensual claro, no un FAQ genérico.",
+    a: "Porque resuelve pedidos y políticas con tus documentos y sistemas — y un humano puede tomar el hilo — con tu propia IA e infraestructura incluida.",
   },
   {
     q: "¿En qué moneda pago?",
@@ -149,4 +152,4 @@ export const PRICING_FAQ = [
 ];
 
 export const PRICING_CURRENCY_NOTE =
-  "USD/mes · chat web hosted · mensajes y créditos según cada plan.";
+  "USD/mes · infraestructura Desk y capacidades según tu plan. IA y WhatsApp con tus propias cuentas.";

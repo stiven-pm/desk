@@ -57,11 +57,8 @@ export function ConfiguracionIaMessagingSection() {
   }
 
   return (
-    <section className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5">
-      <h2 className="text-sm font-semibold">Mensajes automáticos</h2>
-      <p className="mt-1 text-xs text-[var(--muted)]">
-        Saludo, cierre e inactividad en el chat web.
-      </p>
+    <section className="surface-card max-w-xl p-5">
+      <h2 className="font-display text-lg">Mensajes automáticos · chat web</h2>
       <div className="mt-4 space-y-3">
         <label className="block text-xs">
           Saludo
@@ -102,7 +99,7 @@ export function ConfiguracionIaMessagingSection() {
           type="button"
           disabled={!botId || savingCopy}
           onClick={() => void saveMessagingCopy()}
-          className="rounded-md bg-[var(--primary)] px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+          className="btn-primary px-4 py-2 text-sm disabled:opacity-50"
         >
           {savingCopy ? "Guardando…" : "Guardar"}
         </button>

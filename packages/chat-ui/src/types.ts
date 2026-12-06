@@ -44,6 +44,7 @@ export type DeskUiBlock =
       type: "product_catalog";
       buttonLabel: string;
       items: ProductItem[];
+      nextPageOffset?: number;
     }
   | { type: "offers"; items: OfferItem[] }
   | { type: "cart"; currency: string; lines: CartLineItem[] }

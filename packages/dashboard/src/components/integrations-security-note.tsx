@@ -9,7 +9,7 @@ export function IntegrationsSecurityNote() {
       <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-[var(--muted)]">
         <li>
           Las claves y tokens que pegas aquí se guardan <strong>cifrados</strong> y solo los usa el
-          asistente de <strong>tu</strong> cuenta; el visitante del chat no las ve.
+          asistente de <strong>tu</strong> cuenta; quien escribe en el chat no las ve.
         </li>
         <li>
           El modelo solo puede llamar las <strong>herramientas que tú configuraste</strong> (consultas

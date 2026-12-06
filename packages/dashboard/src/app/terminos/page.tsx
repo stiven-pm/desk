@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { MarketingShell } from "@/components/marketing-shell";
+import { MarketingHero } from "@/components/marketing-hero";
 import { LegalProse } from "@/components/legal-prose";
 import { LEGAL_ENTITY } from "@/content/legal/entity";
 import { TermsOfServiceEs, termsNavEs } from "@/content/legal/terms-es";
@@ -14,7 +15,17 @@ export const metadata: Metadata = {
 export default function TerminosPage() {
   return (
     <MarketingShell>
+      <MarketingHero
+        eyebrow="Legal"
+        title="Términos de servicio"
+        description="Contrato del servicio Desk: planes, facturación, IA, integraciones y responsabilidad."
+        primaryHref="/register"
+        primaryLabel="Crear cuenta"
+        secondaryHref="/legal"
+        secondaryLabel="Centro legal"
+      />
       <LegalProse
+        skipTitle
         title="Términos de servicio"
         lastUpdated={LEGAL_ENTITY.lastUpdatedEs}
         lang="es"

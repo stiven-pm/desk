@@ -4,6 +4,11 @@ import { requireAdminRole } from "../lib/auth";
 import { apiError, json } from "../lib/http";
 import { fetchConversationState, closeConversationAfterHumanHandoff } from "../lib/public-conversation";
 import { formatVisitorContactLabel } from "../lib/visitor-contact";
+import {
+  getOrgWhatsAppAccount,
+  logWhatsAppDelivery,
+} from "../lib/meta-whatsapp/org-whatsapp-store";
+import { metaSendWhatsAppText } from "../lib/meta-whatsapp/send-message";
 
 const AGENT_ROLES = ["owner", "admin", "agent"];
 
@@ -130,11 +135,13 @@ export function registerHumanRoutes(app: Hono<AppEnv>): void {
 
     const conversationId = c.req.param("conversationId");
     const conv = await c.env.DB.prepare(
-      `SELECT org_id, bot_id FROM conversations WHERE id = ? AND org_id = ?`,
+      `SELECT org_id, bot_id, visitor_id FROM conversations WHERE id = ? AND org_id = ?`,
     )
       .bind(conversationId, auth.user.orgId)
-      .first<{ org_id: string; bot_id: string }>();
+      .first<{ org_id: string; bot_id: string; visitor_id: string | null }>();
     if (!conv) return apiError("not_found", 404);
+
+    const replyText = body.text.trim();
 
     const stub = c.env.CONVERSATION.getByName(
       `${conv.org_id}:${conversationId}`,
@@ -142,9 +149,32 @@ export function registerHumanRoutes(app: Hono<AppEnv>): void {
     await stub.fetch(
       new Request("http://do/human-reply", {
         method: "POST",
-        body: JSON.stringify({ text: body.text.trim() }),
+        body: JSON.stringify({ text: replyText }),
       }),
     );
+
+    const visitorId = conv.visitor_id?.trim() ?? "";
+    if (visitorId.startsWith("wa:")) {
+      const waTo = visitorId.slice(3);
+      const account = await getOrgWhatsAppAccount(c.env, conv.org_id);
+      if (account?.status === "connected") {
+        const sent = await metaSendWhatsAppText(
+          c.env,
+          account,
+          waTo,
+          replyText,
+        );
+        await logWhatsAppDelivery(c.env, {
+          orgId: conv.org_id,
+          direction: "outbound",
+          phoneNumberId: account.phone_number_id ?? undefined,
+          waMessageId: sent.ok ? sent.messageId : undefined,
+          severity: sent.ok ? "info" : "error",
+          code: sent.ok ? "human_outbound_text" : "graph_send_failed",
+          summary: sent.ok ? `Inbox humano → ${waTo}` : sent.error,
+        });
+      }
+    }
 
     await closeConversationAfterHumanHandoff(c.env, auth.user.orgId, conversationId);
 

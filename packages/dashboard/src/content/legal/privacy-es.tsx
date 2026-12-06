@@ -71,7 +71,7 @@ export function PrivacyPolicyEs() {
           <tbody>
             <tr>
               <td>Identificadores</td>
-              <td>Correo, org, ID de visitante</td>
+              <td>Correo, org, identificador de sesión del chat</td>
               <td>No</td>
             </tr>
             <tr>
@@ -107,7 +107,7 @@ export function PrivacyPolicyEs() {
       <section id="chat-web">
         <h2>Chat web</h2>
         <p>
-          Cuando publicas tu chat o tienda en Desk, procesamos mensajes y datos que tus visitantes envían para
+          Cuando publicas tu chat o tienda en Desk, procesamos mensajes y datos que quienes escriben en tu chat envían para
           generar las respuestas que configures. Eres responsable de informar a tus clientes y obtener el
           consentimiento que exija tu sector.
         </p>
@@ -142,7 +142,7 @@ export function PrivacyPolicyEs() {
             cuando esté activo.
           </li>
           <li>
-            <strong>Creem</strong> — suscripciones y pagos one-time (wallet).
+            <strong>Creem</strong> — suscripciones y pagos one-time de saldo prepago (créditos).
           </li>
           <li>
             <strong>Integraciones que tú configures</strong> — APIs, webhooks y servidores MCP de tu elección.

@@ -2,75 +2,49 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Activity, Building2, LayoutDashboard, LogOut, Menu } from "lucide-react";
+import { useState } from "react";
 
 const NAV = [
-  { href: "/metrics", label: "Métricas" },
-  { href: "/health", label: "Salud" },
-  { href: "/orgs", label: "Empresas" },
+  { href: "/metrics", label: "Resumen", icon: LayoutDashboard },
+  { href: "/orgs", label: "Empresas", icon: Building2 },
+  { href: "/health", label: "Salud de plataforma", icon: Activity },
 ] as const;
-
-const MARK = "/brand/desk-mark-white.jpg";
 
 export function OpsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
-
+  const [menuOpen, setMenuOpen] = useState(false);
   function logout() {
     localStorage.removeItem("ops_token");
     window.location.href = "/";
   }
-
   return (
-    <div className="min-h-screen bg-[var(--ops-surface)]">
-      <header className="border-b border-[var(--ops-border)] bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 pb-3 sm:px-6">
-          <Link href="/metrics" className="shrink-0" aria-label="Desk Ops">
-            <img
-              src={MARK}
-              alt=""
-              width={32}
-              height={32}
-              className="h-7 w-7 rounded-md"
-              decoding="async"
-            />
-          </Link>
-          <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-            {NAV.map((n) => {
-              const active =
-                pathname === n.href ||
-                (n.href !== "/metrics" && pathname.startsWith(n.href));
-              return (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  aria-current={active ? "page" : undefined}
-                  className={[
-                    "relative shrink-0 px-2.5 py-1.5 text-sm transition-colors sm:px-3",
-                    active
-                      ? "font-semibold text-[var(--ops-ink)]"
-                      : "font-medium text-[var(--ops-muted)] hover:text-[var(--ops-ink)]",
-                  ].join(" ")}
-                >
-                  {n.label}
-                  {active ? (
-                    <span
-                      className="absolute inset-x-1.5 -bottom-2 h-0.5 rounded-full bg-[var(--ops-ink)]"
-                      aria-hidden
-                    />
-                  ) : null}
-                </Link>
-              );
-            })}
-          </nav>
-          <button
-            type="button"
-            onClick={logout}
-            className="shrink-0 text-xs text-[var(--ops-muted)] hover:text-[var(--ops-ink)]"
-          >
-            Salir
-          </button>
+    <div className="ops-layout">
+      {menuOpen && <button className="ops-backdrop" aria-label="Cerrar menú" onClick={() => setMenuOpen(false)} />}
+      <aside className={`ops-sidebar ${menuOpen ? "is-open" : ""}`}>
+        <Link href="/metrics" className="ops-brand" onClick={() => setMenuOpen(false)}>
+          <span className="ops-mark">D</span><span><strong>Desk</strong><small>by Rekov Systems</small></span>
+        </Link>
+        <p className="ops-nav-label">PLATAFORMA</p>
+        <nav className="ops-nav">
+          {NAV.map(({ href, label, icon: Icon }) => {
+            const active = pathname === href || (href !== "/metrics" && pathname.startsWith(href));
+            return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`ops-nav-item ${active ? "active" : ""}`} onClick={() => setMenuOpen(false)}><Icon size={17} strokeWidth={1.8} /><span>{label}</span></Link>;
+          })}
+        </nav>
+        <div className="ops-sidebar-bottom">
+          <p>Administración de negocios y accesos de Desk.</p>
+          <div className="ops-profile"><span className="ops-avatar">R</span><span><strong>Rekov Systems</strong><small>Administración</small></span></div>
+          <button type="button" className="ops-logout" onClick={logout}><LogOut size={15} />Cerrar sesión</button>
         </div>
-      </header>
-      {children}
+      </aside>
+      <div className="ops-main">
+        <header className="ops-topbar">
+          <div className="ops-crumb"><button className="ops-menu-button" onClick={() => setMenuOpen(true)} aria-label="Abrir menú"><Menu size={20} /></button><span>Desk</span><i>/</i><strong>{NAV.find((n) => pathname === n.href || (n.href !== "/metrics" && pathname.startsWith(n.href)))?.label ?? "Resumen"}</strong></div>
+          <div className="ops-top-right"><span className="ops-online"><i /> Plataforma activa</span><span className="ops-top-divider" /><span className="ops-top-user"><strong>Rekov Systems</strong><small>Control de plataforma</small></span></div>
+        </header>
+        {children}
+      </div>
     </div>
   );
 }

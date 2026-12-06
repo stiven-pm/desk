@@ -21,7 +21,9 @@ import {
   paymentWebhookUrls,
 } from "../lib/commerce-webhook-token";
 import { reconcilePublicOrderPayment } from "../lib/commerce-public-order-reconcile";
+import { issueJcflowInvoiceForPaidOrder } from "../lib/jcflow-invoice";
 import { isNativeInventoryEnabled } from "../lib/native-inventory";
+import { validateMagicCatalogToken } from "../lib/magic-catalog-token";
 import {
   catalogAssetPublicUrl,
   catalogAssetR2Key,
@@ -357,6 +359,7 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
     const rows = await c.env.DB.prepare(
       `SELECT id, name, description, price_cents, compare_at_price_cents, promo_label,
               currency, image_url, stock_qty, status, allows_additions, category, featured,
+              meta_sync_status, meta_last_error,
               created_at, updated_at
        FROM products WHERE org_id = ? ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
     )
@@ -525,6 +528,16 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
     }
     if (!fields.length) return json({ ok: true });
 
+    const statusRow = await c.env.DB.prepare(
+      `SELECT status FROM products WHERE id = ? AND org_id = ?`,
+    )
+      .bind(id, auth.user.orgId)
+      .first<{ status: string }>();
+    const nextStatus = d.status ?? statusRow?.status ?? "draft";
+    if (nextStatus === "published") {
+      fields.push("meta_sync_status = 'pending'");
+    }
+
     fields.push("updated_at = datetime('now')");
     values.push(id, auth.user.orgId);
 
@@ -566,7 +579,15 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
 
     let sql = `SELECT id, public_ref, status, currency, subtotal_cents, summary, buyer_json,
                       fulfillment_json, lines_json, conversation_id,
-                      payment_evidence_meta_json, ops_log_json, created_at, updated_at
+                      payment_evidence_meta_json, ops_log_json, created_at, updated_at,
+                      (SELECT status FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_status,
+                      (SELECT jcflow_document_id FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS jcflow_document_id,
+                      (SELECT document_prefix FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_prefix,
+                      (SELECT document_number FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_number,
+                      (SELECT qr_url FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_qr_url,
+                      (SELECT dian_status FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_dian_status,
+                      (SELECT cufe FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_cufe,
+                      (SELECT error FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_error
                FROM sales_orders
                WHERE org_id = ?
                  AND status IN ('paid', 'pending_fulfillment', 'fulfilled', 'cancelled')`;
@@ -592,6 +613,22 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
 
     const rows = await c.env.DB.prepare(sql).bind(...binds).all();
     return json({ orders: rows.results ?? [] });
+  });
+
+  app.post("/v1/admin/sales-orders/:id/jcflow/retry", async (c) => {
+    const auth = await requireAdminRole(c.req.raw, c.env, ["owner", "admin"]);
+    if ("response" in auth) return auth.response;
+    const orderId = c.req.param("id").trim();
+    const order = await c.env.DB.prepare(
+      `SELECT status FROM sales_orders WHERE id = ? AND org_id = ?`,
+    ).bind(orderId, auth.user.orgId!).first<{ status: string }>();
+    if (!order) return apiError("not_found", 404);
+    if (order.status !== "paid") return apiError("sale_not_paid", 409);
+    await issueJcflowInvoiceForPaidOrder(c.env, auth.user.orgId!, orderId, { retryProcessing: true });
+    const invoice = await c.env.DB.prepare(
+      `SELECT status, jcflow_document_id, document_prefix, document_number, qr_url, dian_status, cufe, error FROM jcflow_sales_invoices WHERE sales_order_id = ?`,
+    ).bind(orderId).first();
+    return json({ invoice: invoice ?? null });
   });
 
   app.patch("/v1/admin/sales-orders/:id", async (c) => {
@@ -1004,5 +1041,21 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
       .bind(c.req.param("id"), auth.user.orgId)
       .run();
     return json({ ok: true });
+  });
+
+  app.post("/v1/admin/magic-catalog/validate", async (c) => {
+    const auth = await requireAdminRole(c.req.raw, c.env, [
+      "owner",
+      "admin",
+      "developer",
+    ]);
+    if ("response" in auth) return auth.response;
+
+    const body = (await c.req.json().catch(() => ({}))) as { token?: string };
+    const token = body.token?.trim() ?? "";
+    if (!token) return apiError("token_required", 400);
+
+    const ok = await validateMagicCatalogToken(c.env, token, auth.user.orgId);
+    return json({ ok });
   });
 }

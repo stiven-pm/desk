@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MarketingShell } from "@/components/marketing-shell";
+import { MarketingBrand } from "@/components/marketing-brand";
+import { Shell } from "@/components/shell";
 import { api } from "@/lib/api";
 import { safeNextPath } from "@/lib/safe-next";
 import { PasswordField } from "@/components/password-field";
@@ -234,16 +236,25 @@ function LoginForm() {
   );
 
   return (
-    <div className="mx-auto max-w-md px-6 py-16">
-      <h1 className="text-2xl font-semibold">Entrar a Desk</h1>
-      <p className="mt-2 text-sm text-[var(--muted)]">
-        Panel de administración.{" "}
-        <Link href="/register" className="text-[var(--primary)] underline">
-          Crear cuenta
-        </Link>
-      </p>
+    <div className="grid min-h-[calc(100vh-8rem)] lg:grid-cols-2">
+      <div className="auth-aside">
+        <div className="relative z-10">
+          <MarketingBrand />
+          <p className="mt-8 max-w-sm font-display text-2xl leading-tight text-white">
+            Tu bandeja, catálogo y asistente en un solo lugar.
+          </p>
+        </div>
+      </div>
+      <Shell className="flex flex-col justify-center py-12 lg:max-w-lg lg:py-16">
+        <h1 className="font-display text-2xl">Entrar</h1>
+        <p className="mt-2 text-sm text-[var(--muted)]">
+          Panel de administración.{" "}
+          <Link href="/register" className="font-medium text-[var(--primary)] underline">
+            Crear cuenta
+          </Link>
+        </p>
 
-      <div className="mt-8 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-6">
+        <div className="surface-card mt-8 p-6">
         {banner && (
           <p className="mb-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-800">
             {banner}
@@ -306,7 +317,7 @@ function LoginForm() {
             <Link href="/legal#ia" className="underline" target="_blank">
               uso de IA
             </Link>{" "}
-            vigentes de Desk.
+            vigentes del servicio.
           </span>
         </label>
 
@@ -317,7 +328,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading || !orgId || !acceptedTerms}
-              className="w-full rounded-[var(--radius-sm)] bg-[var(--accent)] py-2.5 text-sm font-medium text-[var(--accent-foreground)] disabled:opacity-60"
+              className="btn-primary btn-primary--block py-2.5 disabled:opacity-60"
             >
               {loading ? "Entrando…" : "Continuar"}
             </button>
@@ -346,7 +357,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading || otp.length < 8 || !acceptedTerms}
-              className="w-full rounded-[var(--radius-sm)] bg-[var(--accent)] py-2.5 text-sm font-medium text-[var(--accent-foreground)] disabled:opacity-60"
+              className="btn-primary btn-primary--block py-2.5 disabled:opacity-60"
             >
               {loading ? "Verificando…" : "Confirmar e entrar"}
             </button>
@@ -393,7 +404,7 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading || !acceptedTerms}
-              className="w-full rounded-[var(--radius-sm)] bg-[var(--accent)] py-2.5 text-sm font-medium text-[var(--accent-foreground)] disabled:opacity-60"
+              className="btn-primary btn-primary--block py-2.5 disabled:opacity-60"
             >
               {loading ? "Entrando…" : "Continuar"}
             </button>
@@ -417,13 +428,14 @@ function LoginForm() {
             <button
               type="submit"
               disabled={loading || !acceptedTerms}
-              className="w-full rounded-[var(--radius-sm)] bg-[var(--accent)] py-2.5 text-sm font-medium text-[var(--accent-foreground)] disabled:opacity-60"
+              className="btn-primary btn-primary--block py-2.5 disabled:opacity-60"
             >
               {loading ? "Enviando…" : "Enviar magic link"}
             </button>
           </form>
         )}
-      </div>
+        </div>
+      </Shell>
     </div>
   );
 }

@@ -106,8 +106,8 @@ import {
 } from "./commerce/cart-store";
 import {
   classifyVisitorTurn,
-  logLlmVisitorFailure,
-  logVisitorTurn,
+  isSimpleVisitorGreeting,
+  isVisitorSupportRequest,
   shouldAttachCommerceTools,
   nativeCatalogPromptCompact,
   type VisitorTurnIntent,
@@ -214,7 +214,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     systemPrompt: string;
     hostComponents?: string[];
     visitorContext?: VisitorSessionContext;
-    deliveryChannel?: "web" | "store";
+    deliveryChannel?: "web" | "store" | "whatsapp";
   }): Promise<void> {
     this.phase = "automated";
     this.orgId = params.orgId;
@@ -243,7 +243,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         this.setMeta("delivery_channel", params.deliveryChannel);
         this.setMeta(
           META_SOURCE_CHANNEL,
-          params.deliveryChannel === "store" ? "store" : "web",
+          params.deliveryChannel,
         );
       }
     }
@@ -428,13 +428,14 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
       actionProductId?: string;
       harnessExtraChoices?: VisitorStateBarChoice[];
       recordStruggle?: boolean;
+      suppressActions?: boolean;
     },
   ): Promise<string> {
     if (opts?.recordStruggle) this.bumpStruggleCount();
     const convId = this.getMeta("conversation_id") ?? "";
     const secret = this.env.ENCRYPTION_KEY ?? "";
     let body = text;
-    if (this.env.DB) {
+    if (this.env.DB && !opts?.suppressActions) {
       const hasCatalog = await orgHasPublishedProducts(this.env.DB, this.orgId);
       const svc = this.commerceService();
       const cart = this.cartForUi(svc);
@@ -611,7 +612,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     }
 
     const pendingResolution = await resolvePendingPromptBeforeTurn({
-      env: this.env,
+      env: await this.configuredLlmEnv(),
       userMessage: displayText,
       getMeta: (key) => this.getMeta(key),
       setMeta: (key, value) => this.setMeta(key, value),
@@ -698,14 +699,6 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         agentFlowTools: agentFlowToolsEnabled(this.env),
       });
       if (native) {
-        logVisitorTurn({
-          orgId: this.orgId,
-          conversationId: convId,
-          channel,
-          intent: classifyVisitorTurn(displayText),
-          phase: this.phase,
-          handler: "native",
-        });
         deskTrace(this.env, "visitor.native_handled", {
           turnKind: native.turnKind,
           commerceCode: native.commerceCode ?? null,
@@ -753,31 +746,47 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
 
     const intent = classifyVisitorTurn(commandText);
 
+    if (channel === "whatsapp" && isSimpleVisitorGreeting(commandText)) {
+      const greeting = "¡Hola! 👋 ¿En qué puedo ayudarte?";
+      const assistantText = await this.visitorAssistantWithHarness(
+        greeting,
+        { suppressActions: true },
+      );
+      await this.appendMessage("assistant", assistantText);
+      this.setMeta("phase", this.phase);
+      this.touchActivity();
+      return await this.finishVisitorTurn({
+        assistantText,
+        phase: this.phase,
+        creditsEstimate: 0,
+      });
+    }
+
     handlers?.onStatus?.("thinking");
-    logVisitorTurn({
-      orgId: this.orgId,
-      conversationId: this.getMeta("conversation_id"),
-      channel,
-      intent,
-      phase: this.phase,
-      handler: "llm",
-    });
     await this.refreshBotPromptFromDb();
     const ragContext = await this.retrieveContext(
       commandText.trim().slice(0, 800),
     );
+    const mediaSimilarityTurn =
+      /\[(?:imagen|audio)\]/i.test(commandText) &&
+      /\b(similar|parecid[oa]s?|semejantes?|como\s+(?:este|esta|esto))\b/i.test(commandText);
     const chatHistory = this.loadAgentChatHistory();
     const reply = await this.callLlm(
       commandText,
       intent,
       ragContext,
       handlers,
-      chatHistory,
+      mediaSimilarityTurn ? chatHistory.slice(-1) : chatHistory,
     );
     const svcForUi = this.env.DB ? this.commerceService() : null;
     let assistantBody = reply.text;
     let uiTurnKind =
-      reply.turnKind ?? (reply.pendingPrompt ? "pending_offer" : undefined);
+      reply.turnKind ??
+      (reply.pendingPrompt
+        ? "pending_offer"
+        : intent === "small_talk"
+          ? "greeting"
+          : undefined);
 
     if (reply.escalateToHuman === true) {
       await this.requestHumanHandoff({
@@ -845,7 +854,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     if (rows.length < 12) return;
 
     const lines = rows.map((r) => `${r.role}: ${r.text.slice(0, 400)}`);
-    const summary = await summarizeVisitorTranscript(this.env, lines);
+    const summary = await summarizeVisitorTranscript(await this.configuredLlmEnv(), lines);
     if (!summary) return;
 
     const prev = this.getMeta("history_summary") ?? "";
@@ -889,7 +898,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         systemPrompt: string;
         hostComponents?: string[];
         visitorContext?: VisitorSessionContext;
-        deliveryChannel?: "web";
+        deliveryChannel?: "web" | "store" | "whatsapp";
       };
       await this.init(body);
       return Response.json({ ok: true });
@@ -1295,8 +1304,16 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
       const ctx = chunks.join("\n---\n");
       this.ragCache = { q: norm, ctx, at: Date.now() };
       return ctx;
-    } catch (e) {
-      console.error("rag_query_failed", this.orgId, e);
+    } catch {
+      void recordOpsSignal(this.env.DB, {
+        severity: "error",
+        category: "llm",
+        code: "rag_query_failed",
+        summary: "La consulta de contexto documental falló",
+        orgId: this.orgId,
+        botId: this.botId,
+        conversationId: this.getMeta("conversation_id") ?? undefined,
+      });
       return "";
     }
   }
@@ -1305,8 +1322,40 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     return embeddingDimensions(this.env);
   }
 
+  private async configuredLlmEnv(): Promise<LlmEnv> {
+    // Each workspace brings its own model credentials. Do not silently route
+    // traffic through the platform's Workers AI binding when they are missing.
+    const unavailable: LlmEnv = { ...this.env, AI: undefined, LLM_API_KEY: undefined };
+    if (!this.env.DB || !this.orgId || !this.env.ENCRYPTION_KEY) return unavailable;
+    const row = await this.env.DB.prepare(
+      `SELECT provider, model, base_url, api_key_enc FROM org_ai_provider_settings WHERE org_id = ?`,
+    ).bind(this.orgId).first<{
+      provider: "openai" | "anthropic" | "gemini" | "openai_compatible";
+      model: string; base_url: string | null; api_key_enc: string;
+    }>();
+    if (!row) return unavailable;
+    try {
+      const [, ivPart, cipherPart] = row.api_key_enc.split(":");
+      if (!ivPart || !cipherPart) return unavailable;
+      const raw = new TextEncoder().encode(this.env.ENCRYPTION_KEY.padEnd(32, "0").slice(0, 32));
+      const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+      const iv = Uint8Array.from(atob(ivPart), (ch) => ch.charCodeAt(0));
+      const cipher = Uint8Array.from(atob(cipherPart), (ch) => ch.charCodeAt(0));
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+      return {
+        ...unavailable,
+        LLM_PROVIDER: row.provider,
+        LLM_API_KEY: new TextDecoder().decode(plain),
+        LLM_BASE_URL: row.base_url ?? undefined,
+        LLM_CHAT_MODEL: row.model,
+      };
+    } catch {
+      return unavailable;
+    }
+  }
+
   private async embedQuery(query: string): Promise<number[] | null> {
-    const vec = await llmEmbedding(this.env, query.slice(0, 8000));
+    const vec = await llmEmbedding(await this.configuredLlmEnv(), query.slice(0, 8000));
     if (!vec?.length) return null;
     if (vec.every((v) => v === 0)) return null;
     return vec;
@@ -1326,8 +1375,16 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         body: JSON.stringify({ orgId: this.orgId, orderId }),
         signal: AbortSignal.timeout(8_000),
       });
-    } catch (e) {
-      console.error("notify_payment_pending_failed", orderId, e);
+    } catch {
+      void recordOpsSignal(this.env.DB, {
+        severity: "error",
+        category: "commerce",
+        code: "notify_payment_pending_failed",
+        summary: "Falló el aviso interno de pago pendiente",
+        orgId: this.orgId,
+        botId: this.botId,
+        conversationId: this.getMeta("conversation_id") ?? undefined,
+      });
     }
   }
 
@@ -1417,6 +1474,10 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     agentDegraded?: boolean;
     llmFailureReason?: string;
   }> {
+    const supportRequest = isVisitorSupportRequest(userText);
+    const mediaSimilarityTurn =
+      /\[(?:imagen|audio)\]/i.test(userText) &&
+      /\b(similar|parecid[oa]s?|semejantes?|como\s+(?:este|esta|esto))\b/i.test(userText);
     let orgHasCommerce = Boolean(this.env.DB && this.botId);
     if (orgHasCommerce && this.env.DB) {
       const cfg = await this.env.DB.prepare(
@@ -1451,11 +1512,13 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
       (commerceSvc?.getCart().lines.reduce((n, l) => n + l.quantity, 0) ?? 0) +
       linkedLineCount;
     const attachCommerce =
+      !supportRequest &&
       orgHasCommerce &&
       shouldAttachCommerceTools({
         cartLineCount,
         hasNativeCatalog,
         orgHasCommerce,
+        visitorIntent: intent,
       });
 
     let hasHttpTools = false;
@@ -1467,7 +1530,9 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         this.env.ENCRYPTION_KEY,
       );
       hasHttpTools =
-        loaded.length > 0 && (intent !== "small_talk" || attachCommerce);
+        !supportRequest &&
+        loaded.length > 0 &&
+        (intent !== "small_talk" || attachCommerce);
       const skills = await loadBotSkills(this.env.DB, this.botId, "published");
       skillsSection = formatSkillsForPrompt(skills, "summary");
     }
@@ -1493,6 +1558,8 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     const ragForLlm = [ragContext, nativeCatalogContext].filter(Boolean).join("\n\n");
     const cartHint = this.cartsPromptSection(commerceSvc);
     const checkoutFlowHint = this.checkoutFlowSectionForPrompt(commerceSvc);
+    const llmCommerceContext = supportRequest ? "" : cartHint;
+    const llmCheckoutContext = supportRequest ? "" : checkoutFlowHint;
     const checkoutFlow = parseCheckoutFlow(
       this.getMeta(CHECKOUT_FLOW_META_KEY),
     );
@@ -1519,7 +1586,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         .first<{ name: string | null }>();
       orgDisplayName = orgRow?.name ?? null;
     }
-    const system = buildDeskSystemPrompt({
+    const baseSystem = buildDeskSystemPrompt({
       companyInstructions: this.systemPrompt,
       orgDisplayName,
       hasTools: hasHttpTools || attachCommerce,
@@ -1531,15 +1598,23 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
       handoffTriage: this.phase === "handoff_triage",
       integrationCodeMode: integrationCodeModeEnabled(this.env),
     });
+    const system = [
+      supportRequest
+        ? `${baseSystem}\n\nEl visitante solicita ayuda o soporte. Atiende esa consulta directamente, con tono empático y sin ofrecer productos ni iniciar una compra, salvo que lo pida explícitamente.`
+        : baseSystem,
+      mediaSimilarityTurn
+        ? "En esta consulta, usa el audio o la imagen adjuntos en el mensaje actual como referencia principal. No arrastres productos mencionados por ti en turnos anteriores ni empieces con ellos, salvo que el visitante los nombre explícitamente en este mensaje. Responde primero si hay algo parecido y por qué; ofrece el catálogo solo como siguiente paso."
+        : "",
+    ].filter(Boolean).join("\n\n");
 
     if (this.env.DB && this.botId && (hasHttpTools || attachCommerce)) {
-      const agent = await runAgentWithTools(this.env, {
+      const agent = await runAgentWithTools(await this.configuredLlmEnv(), {
         orgId: this.orgId,
         botId: this.botId,
         conversationId: this.getMeta("conversation_id") ?? undefined,
         system,
         user: userText,
-        ragContext: [ragForLlm, cartHint, checkoutFlowHint]
+        ragContext: [ragForLlm, llmCommerceContext, llmCheckoutContext]
           .filter(Boolean)
           .join("\n\n"),
         chatHistory,
@@ -1583,7 +1658,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     const systemWithRag = [
       system,
       ragForLlm ? `Contexto documental:\n${ragForLlm}` : "",
-      cartHint,
+      llmCommerceContext,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -1594,14 +1669,16 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     const historyMessages = turns.map((t) => ({
       role: t.role as "user" | "assistant",
       content: t.content.slice(0, 3500),
-      checkoutFlowHint,
+      checkoutFlowHint: llmCheckoutContext,
     }));
 
-    const useStream = llmStreamingEnabled(this.env) && Boolean(handlers?.onDelta);
+    const llmEnv = await this.configuredLlmEnv();
+
+    const useStream = llmStreamingEnabled(llmEnv) && Boolean(handlers?.onDelta) && llmEnv.LLM_PROVIDER !== "anthropic";
 
     if (useStream) {
       handlers?.onStreamStart?.();
-      let result = await llmChatCompletionStream(this.env, {
+      let result = await llmChatCompletionStream(llmEnv, {
         system: systemWithRag,
         user: userText,
         onDelta: (chunk) => handlers?.onDelta?.(chunk),
@@ -1610,7 +1687,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
         !result.ok ||
         (result.ok && !result.content.trim())
       ) {
-        result = await llmChatWithMessages(this.env, {
+        result = await llmChatWithMessages(llmEnv, {
           messages: [
             { role: "system", content: systemWithRag },
             ...historyMessages,
@@ -1625,17 +1702,17 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
       ...historyMessages,
     ];
 
-    let result = await llmChatWithMessages(this.env, {
+    let result = await llmChatWithMessages(llmEnv, {
       messages: llmMessages,
     });
     if (
       !result.ok &&
       (result.reason === "http_error" || result.reason === "timeout")
     ) {
-      result = await llmChatWithMessages(this.env, { messages: llmMessages });
+      result = await llmChatWithMessages(llmEnv, { messages: llmMessages });
     }
     if (result.ok && !result.content.trim()) {
-      result = await llmChatWithMessages(this.env, { messages: llmMessages });
+      result = await llmChatWithMessages(llmEnv, { messages: llmMessages });
     }
     return this.mapLlmResult(result, intent, attachCommerce);
   }
@@ -1653,12 +1730,6 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     commerceToolsActive = false,
   ): { text: string; creditsEstimate: number } {
     if (!result.ok) {
-      logLlmVisitorFailure({
-        orgId: this.orgId,
-        conversationId: this.getMeta("conversation_id"),
-        reason: result.reason,
-        intent,
-      });
       return {
         text: visitorMessageForLlmFailure(result.reason, {
           commerceToolsActive,

@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ConfiguracionIaMessagingSection } from "@/components/configuracion/ia-messaging-section";
+import { IaProviderSettings } from "@/components/configuracion/ia-provider-settings";
+import { JcflowSettings } from "@/components/configuracion/jcflow-settings";
 import { ConfiguracionWebChatSection } from "@/components/configuracion/web-chat-section";
+import { WhatsAppConnectPanel } from "@/components/configuracion/whatsapp-connect-panel";
 import { api } from "@/lib/api";
 import { ApiHttpError } from "@/lib/api-error";
 import { clearSession } from "@/lib/auth-session";
@@ -23,6 +26,8 @@ import {
 } from "@/lib/member-access-ui";
 import { ConfiguracionIntegracionesSection } from "@/components/configuracion/integraciones-section";
 import { OrgTimezoneSelect } from "@/components/org-timezone-select";
+import { DashboardShell } from "@/components/shell";
+import { DashboardPageHeader } from "@/components/dashboard-page-header";
 
 type Account = {
   user: { email: string; pendingEmail: string | null };
@@ -43,12 +48,18 @@ function formatError(e: unknown): string {
   return humanizeApiError("request_failed");
 }
 
-type ConfigTab = "cuenta" | "web" | "integraciones" | "ia" | "equipo";
+const whatsappConnectEnabled =
+  process.env.NEXT_PUBLIC_WHATSAPP_CONNECT_ENABLED === "1";
+
+type ConfigTab = "cuenta" | "web" | "whatsapp" | "integraciones" | "ia" | "equipo" | "facturacion";
 
 function resolveConfigTab(raw: string | null): ConfigTab {
-  if (raw === "whatsapp") return "web";
+  if (raw === "whatsapp") {
+    return whatsappConnectEnabled ? "whatsapp" : "web";
+  }
   if (
     raw === "web" ||
+    raw === "facturacion" ||
     raw === "integraciones" ||
     raw === "ia" ||
     raw === "equipo"
@@ -105,7 +116,7 @@ export default function ConfiguracionPage() {
             : "/dashboard/panel",
       );
     }
-    if (searchParams.get("tab") === "whatsapp") {
+    if (tab === "whatsapp" && !whatsappConnectEnabled) {
       router.replace("/dashboard/configuracion?tab=web");
     }
     if (tab === "equipo" && !canManageTeam(member)) {
@@ -115,6 +126,9 @@ export default function ConfiguracionPage() {
       router.replace("/dashboard/configuracion");
     }
     if (tab === "web" && !canOpenAccountSettings(member)) {
+      router.replace("/dashboard/configuracion");
+    }
+    if (tab === "facturacion" && !canOpenAccountSettings(member)) {
       router.replace("/dashboard/configuracion");
     }
     if (
@@ -242,18 +256,10 @@ export default function ConfiguracionPage() {
     "w-full rounded-md border border-[var(--border)] bg-[var(--background)] py-2 pl-3 pr-16 text-sm";
 
   return (
-    <main
-      className={
-        tab === "cuenta"
-          ? "mx-auto max-w-lg px-4 py-8 sm:px-6"
-          : "mx-auto max-w-3xl px-4 py-8 sm:px-6"
-      }
-    >
-      <p className="text-sm text-[var(--muted)]">
-        Cuenta, tienda y chat web, integraciones, IA y equipo.
-      </p>
+    <DashboardShell>
+      <DashboardPageHeader title="Configuración" />
 
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-[var(--border)]">
+      <div className="flex flex-wrap gap-1 border-b border-[var(--border)]">
         {canOpenAccountSettings(member) ? (
           <>
             <Link
@@ -261,7 +267,7 @@ export default function ConfiguracionPage() {
               className={[
                 "px-3 py-2 text-sm font-medium -mb-px border-b-2",
                 tab === "cuenta"
-                  ? "border-[var(--foreground)] text-[var(--foreground)]"
+                  ? "dashboard-tab-active"
                   : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]",
               ].join(" ")}
             >
@@ -272,12 +278,31 @@ export default function ConfiguracionPage() {
               className={[
                 "px-3 py-2 text-sm font-medium -mb-px border-b-2",
                 tab === "web"
-                  ? "border-[var(--foreground)] text-[var(--foreground)]"
+                  ? "dashboard-tab-active"
                   : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]",
               ].join(" ")}
             >
               Web
             </Link>
+            <Link
+              href="/dashboard/configuracion?tab=facturacion"
+              className={["px-3 py-2 text-sm font-medium -mb-px border-b-2", tab === "facturacion" ? "dashboard-tab-active" : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"].join(" ")}
+            >
+              Facturación
+            </Link>
+            {whatsappConnectEnabled ? (
+              <Link
+                href="/dashboard/configuracion?tab=whatsapp"
+                className={[
+                  "px-3 py-2 text-sm font-medium -mb-px border-b-2",
+                  tab === "whatsapp"
+                    ? "dashboard-tab-active"
+                    : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]",
+                ].join(" ")}
+              >
+                WhatsApp
+              </Link>
+            ) : null}
           </>
         ) : null}
         {(canOpenIntegrations(member) ||
@@ -287,7 +312,7 @@ export default function ConfiguracionPage() {
             className={[
               "px-3 py-2 text-sm font-medium -mb-px border-b-2",
               tab === "integraciones"
-                ? "border-[var(--foreground)] text-[var(--foreground)]"
+                ? "dashboard-tab-active"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]",
             ].join(" ")}
           >
@@ -300,7 +325,7 @@ export default function ConfiguracionPage() {
             className={[
               "px-3 py-2 text-sm font-medium -mb-px border-b-2",
               tab === "ia"
-                ? "border-[var(--foreground)] text-[var(--foreground)]"
+                ? "dashboard-tab-active"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]",
             ].join(" ")}
           >
@@ -313,7 +338,7 @@ export default function ConfiguracionPage() {
             className={[
               "px-3 py-2 text-sm font-medium -mb-px border-b-2",
               tab === "equipo"
-                ? "border-[var(--foreground)] text-[var(--foreground)]"
+                ? "dashboard-tab-active"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]",
             ].join(" ")}
           >
@@ -333,12 +358,19 @@ export default function ConfiguracionPage() {
         </p>
       ) : null}
 
+      <div className="mt-8 w-full min-w-0">
       {tab === "web" ? <ConfiguracionWebChatSection /> : null}
 
+      {tab === "whatsapp" && whatsappConnectEnabled ? (
+        <WhatsAppConnectPanel />
+      ) : null}
+
       {tab === "integraciones" ? <ConfiguracionIntegracionesSection /> : null}
+      {tab === "facturacion" ? <div className="mt-8"><JcflowSettings /></div> : null}
 
       {tab === "ia" ? (
         <div className="mt-8 space-y-4">
+          <IaProviderSettings />
           <ConfiguracionIaMessagingSection />
           <AssistantInstructionsSlot />
           <BusinessKnowledgeSlots botId={botId} nested />
@@ -352,8 +384,8 @@ export default function ConfiguracionPage() {
       ) : null}
 
       {tab === "cuenta" ? (
-      <>
-      <section className="mt-8 space-y-3">
+      <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+      <section className="surface-card space-y-3 p-5 lg:col-span-1">
         <h2 className="text-sm font-semibold">Empresa</h2>
         <label className="block text-xs text-[var(--muted)]">Nombre visible</label>
         <input
@@ -380,7 +412,7 @@ export default function ConfiguracionPage() {
         </button>
       </section>
 
-      <section className="mt-10 space-y-3 border-t border-[var(--border)] pt-8">
+      <section className="surface-card space-y-3 p-5 lg:col-span-1">
         <h2 className="text-sm font-semibold">Correo</h2>
         <p className="text-sm text-[var(--muted)]">
           Actual: {account?.user.email ?? "—"}
@@ -435,7 +467,7 @@ export default function ConfiguracionPage() {
         )}
       </section>
 
-      <section className="mt-10 space-y-3 border-t border-[var(--border)] pt-8">
+      <section className="surface-card space-y-3 p-5 lg:col-span-1">
         <h2 className="text-sm font-semibold">Contraseña</h2>
         <PasswordField
           value={pwdCurrent}
@@ -464,7 +496,7 @@ export default function ConfiguracionPage() {
         </button>
       </section>
 
-      <section className="mt-10 space-y-3 border-t border-[var(--border)] pt-8">
+      <section className="surface-card space-y-3 p-5 lg:col-span-2 2xl:col-span-3">
         <h2 className="text-sm font-semibold text-red-800">Eliminar cuenta</h2>
         <p className="text-sm text-[var(--muted)]">
           Se eliminará tu espacio de trabajo y datos asociados tras{" "}
@@ -496,8 +528,9 @@ export default function ConfiguracionPage() {
           Programar eliminación
         </button>
       </section>
-      </>
+      </div>
       ) : null}
-    </main>
+      </div>
+    </DashboardShell>
   );
 }

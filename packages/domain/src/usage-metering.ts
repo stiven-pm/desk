@@ -1,31 +1,28 @@
 import { PLAN_LIMITS, type PlanSlug } from "./plans";
 
-/** Extra RAG (embed + Vectorize) billed in Desk credits per visitor message. */
+/** Legacy internal RAG metering retained while migrating the usage schema. */
 export const RAG_METERING_CREDITS_PER_MESSAGE = 3;
 
 /**
  * Canonical metering (must match runtime + platform-api usage.ts / do-usage.ts).
  *
  * - monthlyMessages limit → usage_counters.messages_count (+1 per visitor user turn)
- * - monthlyAiCredits limit → ai + setup + rag metered credits (wallet after plan cupo)
+ * - monthlyAiCredits is legacy telemetry only; no AI credit limit or wallet billing.
  */
 
-/** Short label for pricing tables (Spanish). */
-export const METER_VISITOR_MESSAGES_LABEL = "Mensajes de tus clientes / mes";
+/** Product copy: messages are not metered for billing. */
+export const METER_VISITOR_MESSAGES_LABEL = "Mensajes ilimitados";
 
 /** Short label for processing quota (Spanish). */
-export const METER_PROCESSING_CREDITS_LABEL = "Créditos de procesamiento / mes";
+export const METER_PROCESSING_CREDITS_LABEL = "Uso de IA del proveedor conectado";
 
+/** Copy shown in pricing FAQ and buyer-facing surfaces only — lenguaje de producto, sin implementación. */
 export const USAGE_METERING_COPY = {
-  visitorMessage:
-    "Cada vez que un visitante escribe en tu chat web (un turno suyo). Diez mensajes en el mismo hilo = diez mensajes.",
-  processingCredit:
-    "Presupuesto de procesamiento: modelo de lenguaje, búsqueda en documentos y uso de herramientas. Un mensaje puede consumir varios créditos si la respuesta es larga o consulta sistemas.",
-  ragPerMessage: `Cada mensaje del cliente suma ${RAG_METERING_CREDITS_PER_MESSAGE} créditos de búsqueda en documentos (además del chat).`,
-  twoLimits:
-    "Puedes quedarte sin mensajes o sin créditos primero, según el uso. Los packs prepago solo cubren créditos, no mensajes.",
-  notConversationBilling:
-    "Hoy no cobramos por “sesión” o “conversación cerrada”; el tope duro en código es por mensaje del visitante.",
+  visitorMessage: "Todos los planes incluyen mensajes ilimitados.",
+  processingCredit: "Desk no vende créditos de IA ni cobra por modelo.",
+  ragPerMessage: "El uso de IA y documentos se procesa con el proveedor que conectes.",
+  twoLimits: "No hay cobro por mensaje ni por crédito de IA.",
+  notConversationBilling: "Desk cobra por la infraestructura y las capacidades del plan.",
 } as const;
 
 /** Rough planning: typical credits per visitor message (chat + RAG), not a guarantee. */

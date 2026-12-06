@@ -15,6 +15,7 @@
     "typecheck": "npm run typecheck -w @chatbot/domain && npm run typecheck -w @chatbot/runtime && npm run typecheck -w @chatbot/platform-api && npm run typecheck -w @chatbot/dashboard && npm run typecheck -w @chatbot/ops-dashboard && npm run typecheck -w @chatbot/widget",
     "test": "npm run test -w @chatbot/domain && npm run test -w @chatbot/runtime && npm run test -w @chatbot/platform-api",
     "desk:env:pull": "bash scripts/sync-env-from-flatbase.sh",
+    "desk:dns:provision": "python3 scripts/provision-desk-dns.py both",
     "desk:secrets:test": "bash infra/cloudflare/sync-secrets.sh test",
     "desk:secrets:prod": "bash infra/cloudflare/sync-secrets.sh production",
     "desk:deploy:test": "bash infra/cloudflare/deploy-test.sh",

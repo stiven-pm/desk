@@ -9,6 +9,11 @@ export const DESK_CMD_OFFER_DECLINE = "__desk:offer_decline__";
 export const DESK_CMD_FULFILLMENT_PICKUP = "__desk:fulfillment:pickup__";
 export const DESK_CMD_FULFILLMENT_DELIVERY = "__desk:fulfillment:delivery__";
 
+export function deskCmdMenuPage(offset: number): string {
+  const pageOffset = Math.max(0, Math.min(23, Math.floor(offset)));
+  return `__desk:menu:page:${pageOffset}__`;
+}
+
 export function deskCmdProduct(productId: string): string {
   return `__desk:product:${productId}__`;
 }

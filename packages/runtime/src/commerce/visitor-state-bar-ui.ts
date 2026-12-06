@@ -40,6 +40,15 @@ function parseAllDeskUiBlocks(text: string): {
   return { prose: prose.trimEnd(), blocks };
 }
 
+/** Model-authored choices bypass the visitor action policy; keep policy-owned actions only. */
+export function stripModelChoices(text: string): string {
+  if (!text.includes(DESK_UI_FENCE)) return text;
+  const { prose, blocks } = parseAllDeskUiBlocks(text);
+  const kept = (blocks ?? []).filter((block) => block.type !== "choices");
+  if (!kept.length) return prose;
+  return `${prose}${deskUiFence(kept)}`;
+}
+
 const STRIP_WHEN_CHECKOUT_BUSY = new Set(["choices", "product_catalog"]);
 
 /** Quita catálogo/botones del modelo cuando el flujo de checkout no está idle. */

@@ -137,6 +137,7 @@ type Msg = {
     id: string;
     type: "function";
     function: { name: string; arguments: string };
+    extra_content?: { google?: { thought_signature?: string } };
   }>;
 };
 
@@ -340,31 +341,6 @@ function applyFlowToolSideEffects(
   }
 }
 
-function logDeskCommerceTurn(meta: {
-  searchUsed: boolean;
-  repairUsed: boolean;
-  fallbackUsed: boolean;
-  hasProductCatalog: boolean;
-}): void {
-  console.error(
-    JSON.stringify({
-      tag: "desk_commerce_turn",
-      ...meta,
-      at: new Date().toISOString(),
-    }),
-  );
-}
-
-function lastUserContent(messages: Msg[], fallback: string): string {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i];
-    if (m?.role === "user" && m.content.trim()) {
-      return m.content.trim();
-    }
-  }
-  return fallback.trim();
-}
-
 function pendingFromCommerceToolOutput(
   toolName: string,
   output: string,
@@ -405,30 +381,6 @@ async function agentTurnFailureOrRescue(args: {
     conversationId?: string;
   };
 }): Promise<AgentRunResult> {
-  const visitorText = lastUserContent(args.messages, args.userMessage);
-  if (args.commerceEnabled && args.commerceService) {
-    console.error(
-      JSON.stringify({
-        tag: "desk_agent_turn_rescue",
-        reason: args.reason,
-        visitorText: visitorText.slice(0, 120),
-        rescued: false,
-        rescueMode: "honest_message",
-        at: new Date().toISOString(),
-      }),
-    );
-  } else {
-    console.error(
-      JSON.stringify({
-        tag: "desk_agent_turn_rescue",
-        reason: args.reason,
-        visitorText: visitorText.slice(0, 120),
-        rescued: false,
-        commerceEnabled: args.commerceEnabled,
-        at: new Date().toISOString(),
-      }),
-    );
-  }
   void recordOpsSignal(args.telemetry?.db, {
     severity: "error",
     category: "llm",
@@ -437,7 +389,6 @@ async function agentTurnFailureOrRescue(args: {
     orgId: args.telemetry?.orgId,
     botId: args.telemetry?.botId,
     conversationId: args.telemetry?.conversationId,
-    detail: { visitorPreview: visitorText.slice(0, 160) },
   });
   return {
     text: llmFailureText(args.reason, args.commerceEnabled),
@@ -500,17 +451,6 @@ async function finalizeCommerceAgentText(args: {
     : args.prose;
   let credits = args.totalCredits;
   const search = args.lastCommerceSearch;
-  const searchUsed = args.commerceSearchUsedThisTurn;
-
-  logDeskCommerceTurn({
-    searchUsed,
-    repairUsed: false,
-    fallbackUsed: false,
-    hasProductCatalog: assistantTextIncludesDeskBlock(
-      withPicker,
-      DESK_UI_BLOCK_TYPE.productCatalog,
-    ),
-  });
 
   return { text: withPicker, credits, lastCommerceSearch: search };
 }
@@ -782,7 +722,10 @@ export async function runAgentWithTools(
     botId: params.botId,
     conversationId: params.conversationId,
   };
-  deskTrace(env, "agent.turn_start", {
+  deskTrace(
+    env,
+    "agent.turn_start",
+    {
     user: deskTraceClip(params.user, 400),
     commerceEnabled,
     catalogSize: allTools.length,
@@ -835,6 +778,7 @@ export async function runAgentWithTools(
   );
 
   const llmLogContext = {
+    orgId: params.orgId,
     botId: params.botId,
     conversationId: params.conversationId,
   };
@@ -1129,6 +1073,7 @@ export async function runAgentWithTools(
               id: tc.id,
               type: "function" as const,
               function: { name: tc.name, arguments: tc.arguments },
+              ...(tc.extra_content ? { extra_content: tc.extra_content } : {}),
             })),
           }
         : {}),

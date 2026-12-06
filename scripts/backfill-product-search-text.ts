@@ -35,7 +35,31 @@ function d1Json(command: string): unknown {
     encoding: "utf8",
     cwd: repoRoot,
   });
-  const parsed = JSON.parse(out) as Array<{
+  // Wrangler --json may append its update notice after the JSON payload.
+  // Extract the first complete JSON value instead of parsing all stdout.
+  const start = out.search(/[\[{]/);
+  if (start < 0) throw new Error("Wrangler did not return JSON output");
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let end = -1;
+  for (let i = start; i < out.length; i++) {
+    const char = out[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "[" || char === "{") depth++;
+    else if (char === "]" || char === "}") {
+      depth--;
+      if (depth === 0) { end = i + 1; break; }
+    }
+  }
+  if (end < 0) throw new Error("Wrangler returned incomplete JSON output");
+  const parsed = JSON.parse(out.slice(start, end)) as Array<{
     results?: Array<{ rows?: Record<string, unknown>[] }>;
   }>;
   const rows = parsed[0]?.results?.[0]?.rows ?? [];

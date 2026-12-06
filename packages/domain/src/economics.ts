@@ -10,7 +10,7 @@ import { RAG_METERING_CREDITS_PER_MESSAGE } from "./usage-metering";
 export { RAG_METERING_CREDITS_PER_MESSAGE };
 
 /**
- * USD / 1k Desk credits — calibrado a list price Cloudflare (GLM-5.3-Flash + BGE-M3).
+ * USD / 1k Desk credits — calibrado a list price Cloudflare (DeepSeek v4.1 Flash + BGE-M3).
  * Ver docs/COST_PER_MESSAGE.md y docs/UNIT_ECONOMICS.md.
  */
 export const ECONOMICS_USD_PER_1K_CREDITS = {
@@ -37,7 +37,7 @@ export const STRESS_VECTORIZE_USD_PER_ORG: Record<PaidPlanSlug, number> = {
 };
 
 /**
- * Mensaje visitante pesado (6× GLM-5.3-Flash ~6k/1.8k tokens + RAG metered).
+ * Mensaje visitante pesado (6× chat model ~6k/1.8k tokens + RAG metered).
  * Alineado con TYPICAL heavy + escalera/tools — ver UNIT_ECONOMICS.md.
  */
 export const STRESS_CREDITS_PER_VISITOR_MESSAGE = 34;

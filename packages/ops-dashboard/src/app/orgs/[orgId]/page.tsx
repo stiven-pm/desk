@@ -16,11 +16,7 @@ type OrgDetail = {
     plan_slug: string;
     status: string;
     timezone: string;
-    metered_credits: number;
     messages_count: number;
-    pct_messages: number;
-    pct_credits: number;
-    wallet_balance: number;
     variable_cost_usd: number;
     gross_margin_usd: number;
     gross_margin_pct: number;
@@ -28,8 +24,6 @@ type OrgDetail = {
     bots_count: number;
     sources_count: number;
   };
-  walletLedger: Array<{ delta_credits: number; kind: string; created_at: string }>;
-  setupAudit: Array<{ tool_name: string; created_at: string }>;
 };
 
 type OrgIntegration = {
@@ -70,8 +64,6 @@ export default function OpsOrgDetailPage() {
   const params = useParams();
   const orgId = String(params.orgId ?? "");
   const [data, setData] = useState<OrgDetail | null>(null);
-  const [grant, setGrant] = useState("10000");
-  const [walletFlash, setWalletFlash] = useState<Flash>(null);
   const [definitions, setDefinitions] = useState<
     Array<{ id: string; name: string; kind: string }>
   >([]);
@@ -184,17 +176,6 @@ export default function OpsOrgDetailPage() {
     }
   }
 
-  async function grantCredits() {
-    setWalletFlash(null);
-    await opsApi(`/v1/ops/orgs/${orgId}/wallet/grant`, {
-      method: "POST",
-      body: JSON.stringify({ credits: Number(grant), note: "ops manual" }),
-    });
-    setWalletFlash({ type: "ok", text: "Saldo actualizado." });
-    const fresh = await opsApi<OrgDetail>(`/v1/ops/orgs/${orgId}`);
-    setData(fresh);
-  }
-
   if (!data) {
     return (
       <OpsShell>
@@ -257,12 +238,7 @@ export default function OpsOrgDetailPage() {
         </section>
 
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
-          <Stat label="Mensajes" value={`${o.messages_count} (${o.pct_messages}%)`} />
-          <Stat
-            label="Créditos medidos"
-            value={`${o.metered_credits.toLocaleString("es")} (${o.pct_credits}%)`}
-          />
-          <Stat label="Wallet" value={o.wallet_balance.toLocaleString("es")} />
+          <Stat label="Mensajes procesados este mes" value={o.messages_count.toLocaleString("es")} />
           <Stat label="COGS variable est." value={`$${o.variable_cost_usd.toFixed(2)}`} />
           <Stat
             label="Margen bruto est."
@@ -280,10 +256,6 @@ export default function OpsOrgDetailPage() {
                 : ""}
             </p>
             <ul className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-              <li>
-                Créditos/msg p95:{" "}
-                <strong>{orgHealth.turn7d.creditsPerMessage.p95 ?? "—"}</strong>
-              </li>
               <li>
                 Latencia p95:{" "}
                 <strong>
@@ -408,58 +380,6 @@ export default function OpsOrgDetailPage() {
           )}
         </section>
 
-        <section className="mt-10 rounded border border-[var(--ops-border)] bg-white p-4">
-          <h2 className="font-medium text-sm">Recarga manual (wallet)</h2>
-          {walletFlash && (
-            <p
-              className={`mt-2 rounded px-3 py-2 text-sm ${
-                walletFlash.type === "ok"
-                  ? "border border-emerald-200 bg-emerald-50 text-emerald-900"
-                  : "border border-red-200 bg-red-50 text-red-900"
-              }`}
-            >
-              {walletFlash.text}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <input
-              className="rounded border px-2 py-1 text-sm w-32"
-              value={grant}
-              onChange={(e) => setGrant(e.target.value)}
-            />
-            <button
-              type="button"
-              className="rounded px-3 py-1 text-sm"
-              style={{ background: "var(--ops-accent)" }}
-              onClick={() => void grantCredits()}
-            >
-              Otorgar créditos
-            </button>
-          </div>
-        </section>
-
-        <section className="mt-8">
-          <h2 className="text-sm font-medium">Ledger wallet</h2>
-          <ul className="mt-2 space-y-1 text-xs text-[var(--ops-muted)]">
-            {data.walletLedger.map((r, i) => (
-              <li key={i}>
-                {r.created_at}: {r.delta_credits > 0 ? "+" : ""}
-                {r.delta_credits} ({r.kind})
-              </li>
-            ))}
-            {!data.walletLedger.length && <li>Sin movimientos.</li>}
-          </ul>
-        </section>
-
-        <section className="mt-8">
-          <h2 className="text-sm font-medium">Setup agent (audit)</h2>
-          <ul className="mt-2 space-y-1 text-xs font-mono text-[var(--ops-muted)]">
-            {data.setupAudit.map((r, i) => (
-              <li key={i}>{r.created_at} {r.tool_name}</li>
-            ))}
-            {!data.setupAudit.length && <li>Sin llamadas registradas.</li>}
-          </ul>
-        </section>
       </main>
       <ConfirmDialog
         open={Boolean(revokeConfirm)}

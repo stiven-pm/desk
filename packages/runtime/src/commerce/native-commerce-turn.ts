@@ -10,6 +10,7 @@ import {
   nativePriceChangedLead,
   parseCheckoutFlow,
   parseInternalDeskCommand,
+  type DeskCommand,
   resolveNativeCheckoutFailure,
   validateCommerceBuyerField,
   type VisitorStateBarChoice,
@@ -30,7 +31,10 @@ import {
   buildInvalidQuantityReply,
   buildProductDetailDeskUi,
   buildQuantityPickerDeskUi,
+  DESK_CMD_CART,
   DESK_CMD_CONFIRM_PRICE,
+  DESK_CMD_MENU,
+  DESK_CMD_PAY,
   formatMoneyCents,
 } from "./commerce-ui";
 import {
@@ -85,7 +89,59 @@ function cartForCommands(svc: CommerceService) {
 type CommerceUxState =
   | { mode: "line_notes"; productId: string; quantity: number }
   | { mode: "pick_qty"; productId: string }
+  | { mode: "confirm_add"; productId: string }
   | { mode: "buyer"; field: keyof CommerceBuyer };
+
+function normalizeVisitorChoice(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function naturalDeskCommand(text: string): DeskCommand | null {
+  const value = normalizeVisitorChoice(text);
+  if (/^(menu|ver (el )?menu|mostrar (el )?menu|quiero ver (el )?menu|catalogo|ver (el )?catalogo|carta|ver (la )?carta|que venden|que tienen|algo mas|que mas hay|otra opcion|mas opciones)$/.test(value)) {
+    return { kind: "menu" };
+  }
+  if (/^(carrito|mi carrito|ver (el )?carrito|mostrar (el )?carrito|ver mi carrito|que hay en mi carrito|que llevo)$/.test(value)) {
+    return { kind: "cart" };
+  }
+  if (/^(pagar|quiero pagar|ir a pagar|continuar a pagar|proceder al pago|hacer el pago)$/.test(value)) {
+    return { kind: "pay" };
+  }
+  return null;
+}
+
+function naturalActionChoices(text: string): VisitorStateBarChoice[] | null {
+  const value = normalizeVisitorChoice(text);
+  const separators = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (!/\b(o|y)\b|,|\//.test(separators)) return null;
+  const choices: VisitorStateBarChoice[] = [];
+  if (/\b(menu|catalogo|carta)\b/.test(value)) {
+    choices.push({ label: COMMERCE_VISITOR_LABEL.menu, message: DESK_CMD_MENU });
+  }
+  if (/\b(carrito)\b/.test(value)) {
+    choices.push({ label: COMMERCE_VISITOR_LABEL.cart, message: DESK_CMD_CART });
+  }
+  if (/\b(pagar|pago)\b/.test(value)) {
+    choices.push({ label: COMMERCE_VISITOR_LABEL.pay, message: DESK_CMD_PAY });
+  }
+  return choices.length >= 2 ? choices.slice(0, 3) : null;
+}
+
+function normalizeProductQuery(text: string): string {
+  return normalizeVisitorChoice(text)
+    .replace(/^(quiero|quisiera|me interesa|me interesan|quiero ver|ver|busco|tienen|tienes)\s+/, "")
+    .replace(/\s+(por favor|porfa|gracias)$/, "")
+    .trim();
+}
 
 async function nextBuyerField(
   svc: CommerceService,
@@ -138,6 +194,9 @@ function parseUx(raw: string | null): CommerceUxState | null {
     }
     if (o.mode === "pick_qty" && o.productId) {
       return { mode: "pick_qty", productId: o.productId };
+    }
+    if (o.mode === "confirm_add" && o.productId) {
+      return { mode: "confirm_add", productId: o.productId };
     }
     if (o.mode === "buyer" && o.field) return o;
     return null;
@@ -476,7 +535,13 @@ export async function tryNativeCommerceTurn(args: {
   const trimmed = text.trim();
   if (!trimmed) return null;
 
-  const deskCmd = parseInternalDeskCommand(trimmed);
+  const optionChoices = naturalActionChoices(trimmed);
+  if (optionChoices) {
+    return nativeTurn("¿Qué quieres hacer?", "faq", {
+      harnessExtraChoices: optionChoices,
+    });
+  }
+  const deskCmd = parseInternalDeskCommand(trimmed) ?? naturalDeskCommand(trimmed);
   if (
     agentFlowTools &&
     !turnstileToken?.trim() &&
@@ -529,7 +594,7 @@ export async function tryNativeCommerceTurn(args: {
     });
   }
 
-  if (ux?.mode === "pick_qty") {
+  if (ux?.mode === "pick_qty" && !deskCmd) {
     const row = await getPublishedProduct(db, orgId, ux.productId);
     if (!row) {
       clearUx();
@@ -567,7 +632,7 @@ export async function tryNativeCommerceTurn(args: {
     });
   }
 
-  if (ux?.mode === "line_notes") {
+  if (ux?.mode === "line_notes" && !deskCmd) {
     const row = await getPublishedProduct(db, orgId, ux.productId);
     if (!row) {
       clearUx();
@@ -598,7 +663,29 @@ export async function tryNativeCommerceTurn(args: {
     );
   }
 
-  if (ux?.mode === "buyer") {
+  if (ux?.mode === "confirm_add") {
+    const answer = normalizeVisitorChoice(trimmed);
+    if (/^(si|claro|dale|agregar|anadir|ok|okay|de una)$/.test(answer)) {
+      const row = await getPublishedProduct(db, orgId, ux.productId);
+      clearUx();
+      if (!row) return nativeTurn(NATIVE_COMMERCE_LEAD.productUnavailable, "faq");
+      return addProductWithQuantity({
+        db,
+        orgId,
+        row,
+        quantity: 1,
+        setMeta,
+        svc,
+      });
+    }
+    if (/^(no|ahora no|cancelar|dejalo|dejarlo)$/.test(answer)) {
+      clearUx();
+      return nativeTurn("Listo. ¿Qué más necesitas?", "faq");
+    }
+    clearUx();
+  }
+
+  if (ux?.mode === "buyer" && !deskCmd) {
     const prev = svc.getBuyer() ?? { type: "natural_person" as const };
     const field = ux.field;
     const checked = validateCommerceBuyerField(String(field), trimmed);
@@ -626,6 +713,7 @@ export async function tryNativeCommerceTurn(args: {
       db,
       orgId,
       NATIVE_MENU_BROWSE_LIMIT,
+      deskCmd.offset ?? 0,
     );
     if (!rows.length) {
       return nativeTurn(NATIVE_COMMERCE_LEAD.catalogEmpty, "faq");
@@ -633,6 +721,8 @@ export async function tryNativeCommerceTurn(args: {
     const assistantText = buildProductCatalogPickerDeskUi(
       rows,
       COMMERCE_VISITOR_LABEL.catalogModalButton,
+      deskCmd.offset ? "Más productos del menú:": undefined,
+      deskCmd.offset ?? 0,
     );
     return nativeTurn(assistantText, "browse_catalog");
   }
@@ -692,11 +782,42 @@ export async function tryNativeCommerceTurn(args: {
     if (!row) {
       return nativeTurn(NATIVE_COMMERCE_LEAD.productUnavailable, "faq");
     }
+    setMeta(
+      META_COMMERCE_UX,
+      JSON.stringify({ mode: "confirm_add", productId: row.id }),
+    );
     return nativeTurn(
       buildProductDetailDeskUi(row, svc.getCart(), null),
       "product_detail",
       { actionProductId: row.id },
     );
+  }
+
+  if (!deskCmd && !ux) {
+    const query = normalizeProductQuery(trimmed);
+    if (query.length >= 3 && query.split(" ").length <= 5) {
+      const rows = await listPublishedProductsBrowse(
+        db,
+        orgId,
+        NATIVE_MENU_BROWSE_LIMIT,
+      );
+      const matches = rows.filter((row) => {
+        const title = normalizeVisitorChoice(chatCatalogTitle(row));
+        return title === query || title.split(" ").includes(query);
+      });
+      if (matches.length === 1) {
+        const row = matches[0]!;
+        setMeta(
+          META_COMMERCE_UX,
+          JSON.stringify({ mode: "confirm_add", productId: row.id }),
+        );
+        return nativeTurn(
+          buildProductDetailDeskUi(row, svc.getCart(), null),
+          "product_detail",
+          { actionProductId: row.id },
+        );
+      }
+    }
   }
 
   return null;

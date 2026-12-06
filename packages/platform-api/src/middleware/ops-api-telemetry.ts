@@ -14,7 +14,7 @@ export async function opsApiTelemetryMiddleware(
   const requestId = c.get("requestId") as string | undefined;
   const path = new URL(c.req.url).pathname;
   const severity = status >= 500 ? "error" : "warn";
-  const orgId = c.get("orgId") as string | undefined;
+  const orgId = c.get("orgId");
 
   void recordOpsSignal(c.env.DB, {
     severity,

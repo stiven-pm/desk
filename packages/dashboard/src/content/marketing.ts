@@ -1,5 +1,3 @@
-import { PLAN_LIMITS } from "@chatbot/domain";
-
 export const MARKETING_TAGLINE =
   "Cada minuto que tu equipo repite precios, políticas y el mismo saludo en el chat es margen que no recuperas. Desk responde con tu catálogo, tus documentos y tu bandeja cuando hace falta un humano.";
 
@@ -7,8 +5,8 @@ export const homeHeroStats = [
   { value: "Chat web", label: "Enlace y tienda en desk.rekov.co" },
   { value: "24/7", label: "Responde sin turno extra" },
   {
-    value: PLAN_LIMITS.growth.monthlyMessages.toLocaleString("es"),
-    label: "Mensajes/mes en Growth",
+    value: "Ilimitados",
+    label: "Mensajes en todos los planes",
   },
   { value: "Tus datos", label: "Documentos y sistemas conectados" },
 ];
@@ -17,8 +15,8 @@ export const plataformaHeroStats = [
   { value: "Hosted", label: "Catálogo + checkout + chat" },
   { value: "PDF + API", label: "Documentos y datos en vivo" },
   {
-    value: PLAN_LIMITS.business.monthlyMessages.toLocaleString("es"),
-    label: "Mensajes/mes en Business",
+    value: "Tuya",
+    label: "IA que conectas en Desk",
   },
   { value: "Tu tono", label: "Reglas y límites que defines" },
 ];
@@ -37,8 +35,8 @@ export const useCases = [
     body: "Mismo tono, mismas políticas, mismos datos en cada conversación.",
   },
   {
-    title: "Picos sin contratar a gritos",
-    body: "Temporada, campaña o lanzamiento: el volumen sube; la cuota del plan, no.",
+    title: "Más atención sin cobro por mensaje",
+    body: "Temporada, campaña o lanzamiento: los mensajes siguen siendo ilimitados.",
   },
 ];
 
@@ -71,7 +69,7 @@ export const howDeskWorksSteps = [
   {
     step: "06",
     title: "Costo que cabe en el presupuesto",
-    body: "Sabes el tope mensual antes de vender un cliente más.",
+    body: "El precio de Desk depende de la infraestructura y las capacidades, no de mensajes o modelos.",
   },
 ];
 
@@ -90,7 +88,7 @@ export const trustPoints = [
   },
   {
     title: "Sube de plan cuando creces",
-    body: "Más mensajes y más usuarios en el panel — sin cambiar de herramienta.",
+    body: "Más puestos y capacidades en el panel — sin cambiar de herramienta.",
   },
 ];
 

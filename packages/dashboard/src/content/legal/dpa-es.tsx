@@ -99,7 +99,7 @@ export function DataProcessingAddendumEs() {
       <section>
         <h2>10. SLA y disponibilidad</h2>
         <p>
-          Los planes self-serve no incluyen SLA de uptime; la disponibilidad es best effort y depende principalmente de
+          Los planes estándar no incluyen SLA de uptime; la disponibilidad es best effort y depende principalmente de
           Cloudflare como infraestructura. Compromisos de disponibilidad, tiempos de respuesta de soporte y créditos
           de servicio solo aplican si constan en un orden enterprise firmado aparte. Ver{" "}
           <a href="/legal/disponibilidad" className="underline">

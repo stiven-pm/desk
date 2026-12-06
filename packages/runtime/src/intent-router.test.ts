@@ -11,9 +11,9 @@ describe("classifyVisitorTurn", () => {
     expect(classifyVisitorTurn("   ")).toBe("small_talk");
   });
 
-  it("any other message is general (LLM + tools)", () => {
-    expect(classifyVisitorTurn("Hola")).toBe("general");
-    expect(classifyVisitorTurn("gracias!")).toBe("general");
+  it("greetings are small_talk; requests remain general", () => {
+    expect(classifyVisitorTurn("Hola")).toBe("small_talk");
+    expect(classifyVisitorTurn("gracias!")).toBe("small_talk");
     expect(classifyVisitorTurn("qué productos tienen?")).toBe("general");
   });
 });
@@ -34,6 +34,16 @@ describe("shouldAttachCommerceTools", () => {
     ).toBe(true);
     expect(shouldAttachCommerceTools({ cartLineCount: 1 })).toBe(true);
     expect(shouldAttachCommerceTools({ cartLineCount: 0 })).toBe(false);
+  });
+
+  it("does not load catalog tools for a greeting with an empty cart", () => {
+    expect(
+      shouldAttachCommerceTools({
+        cartLineCount: 0,
+        hasNativeCatalog: true,
+        visitorIntent: "small_talk",
+      }),
+    ).toBe(false);
   });
 });
 

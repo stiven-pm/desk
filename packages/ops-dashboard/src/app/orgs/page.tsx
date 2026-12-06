@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ORG_TIMEZONE_OPTIONS, formatOrgTimezoneLabel } from "@chatbot/domain";
+import { Building2, CheckCircle2, Plus, Search, Users } from "lucide-react";
+import { ORG_TIMEZONE_OPTIONS } from "@chatbot/domain";
 import { OpsShell } from "@/components/ops-shell";
 import { opsApi } from "@/lib/api";
 import { humanizeApiError } from "@/lib/errors";
@@ -14,12 +15,6 @@ type Org = {
   plan_slug: string;
   status: string;
   messages_count: number;
-  metered_credits: number;
-  pct_messages: number;
-  pct_credits: number;
-  wallet_balance: number;
-  gross_margin_pct: number;
-  variable_cost_usd: number;
 };
 
 export default function OpsOrgsPage() {
@@ -30,6 +25,7 @@ export default function OpsOrgsPage() {
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     if (!localStorage.getItem("ops_token")) {
@@ -71,25 +67,35 @@ export default function OpsOrgsPage() {
     }
   }
 
-  async function suspend(orgId: string) {
+  async function setOrgStatus(orgId: string, status: "active" | "suspended") {
     await opsApi(`/v1/ops/orgs/${orgId}/status`, {
       method: "PATCH",
-      body: JSON.stringify({ status: "suspended" }),
+      body: JSON.stringify({ status }),
     });
     const list = await opsApi<{ orgs: Org[] }>("/v1/ops/orgs");
     setOrgs(list.orgs);
   }
 
+  const activeCount = orgs.filter((org) => org.status === "active").length;
+  const pendingCount = orgs.filter((org) => org.status === "invited").length;
+  const filteredOrgs = orgs.filter((org) => `${org.name} ${org.slug} ${org.plan_slug} ${org.status}`.toLowerCase().includes(search.toLowerCase()));
+
   return (
     <OpsShell>
-      <main className="mx-auto max-w-6xl px-6 py-10">
-        <p className="text-sm text-[var(--ops-muted)]">
-          Uso del mes, margen estimado y wallet. Abre una fila para detalle y recargas manuales.
-        </p>
+      <main className="ops-page">
+        <div className="ops-page-head"><div><p className="ops-eyebrow">GESTIÓN COMERCIAL</p><h1>Empresas</h1><p className="ops-page-subtitle">Administra los negocios, sus accesos y su actividad en Desk.</p></div><a href="#crear-empresa" className="ops-primary-link"><Plus size={16} /> Crear empresa</a></div>
+        <section className="ops-stat-grid">
+          <article className="ops-stat-card"><div className="ops-stat-top">Empresas registradas<span><Building2 size={15} /></span></div><strong>{orgs.length}</strong><small>Negocios en la plataforma</small></article>
+          <article className="ops-stat-card"><div className="ops-stat-top">Acceso habilitado<span><CheckCircle2 size={15} /></span></div><strong>{activeCount}</strong><small>Empresas activas</small></article>
+          <article className="ops-stat-card"><div className="ops-stat-top">Invitaciones pendientes<span><Users size={15} /></span></div><strong>{pendingCount}</strong><small>Esperando primer acceso</small></article>
+        </section>
         <form
+          id="crear-empresa"
           onSubmit={createOrg}
-          className="mt-6 grid gap-3 rounded-[var(--ops-radius)] border border-[var(--ops-border)] bg-white p-4 md:grid-cols-4"
+          className="ops-create-card"
         >
+          <div className="ops-create-heading"><div><h2>Crear y habilitar empresa</h2><p>Prepara su espacio e invita a la persona responsable.</p></div><span className="ops-create-icon"><Plus size={17} /></span></div>
+          <div className="ops-create-fields">
           <input
             className="rounded-[var(--ops-radius)] border border-[var(--ops-border)] px-3 py-2 text-sm"
             placeholder="Nombre empresa"
@@ -118,14 +124,14 @@ export default function OpsOrgsPage() {
           </select>
           <button
             type="submit"
-            className="rounded-[var(--ops-radius)] px-4 py-2 text-sm font-medium text-[var(--ops-ink)]"
-            style={{ background: "var(--ops-accent)" }}
+            className="ops-create-submit"
           >
-            Crear e invitar
+            Crear e invitar <Plus size={15} />
           </button>
+          </div>
         </form>
         {inviteUrl && (
-          <p className="mt-3 text-sm break-all text-[var(--ops-muted)]">
+          <p className="ops-invite-result">
             Invitación:{" "}
             <a className="underline text-[var(--ops-ink)]" href={inviteUrl}>
               {inviteUrl}
@@ -137,44 +143,45 @@ export default function OpsOrgsPage() {
             {error}
           </p>
         )}
+        <div className="ops-list-head"><div><h2>Todos los negocios</h2><p>Estado de las empresas y actividad reciente.</p></div><label className="ops-search"><Search size={15} /><input placeholder="Buscar empresa" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>
         {loading ? (
           <p className="mt-8 text-sm text-[var(--ops-muted)]">Cargando…</p>
         ) : (
-          <div className="mt-8 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+          <div className="ops-table-wrap">
+            <table className="ops-org-table w-full min-w-[720px] text-left text-sm">
               <thead>
                 <tr className="border-b text-xs text-[var(--ops-muted)]">
                   <th className="py-2 pr-4">Empresa</th>
-                  <th className="py-2 pr-4">Msgs</th>
-                  <th className="py-2 pr-4">Créditos</th>
-                  <th className="py-2 pr-4">Wallet</th>
-                  <th className="py-2 pr-4">COGS est.</th>
-                  <th className="py-2 pr-4">Margen %</th>
+                  <th className="py-2 pr-4">Mensajes procesados</th>
                   <th className="py-2" />
                 </tr>
               </thead>
               <tbody>
-                {orgs.map((o) => (
+                {filteredOrgs.map((o) => (
                   <tr key={o.id} className="border-b border-[var(--ops-border)]">
                     <td className="py-3 pr-4">
                       <Link href={`/orgs/${o.id}`} className="font-medium underline-offset-2 hover:underline">
                         {o.name}
                       </Link>
-                      <span className="ml-2 text-xs text-[var(--ops-muted)]">
-                        {o.plan_slug} · {o.status}
+                        <span className={`ops-status ${o.status === "active" ? "is-active" : o.status === "suspended" ? "is-suspended" : "is-pending"}`}>
+                          <i />{o.status === "active" ? "Activa" : o.status === "suspended" ? "Suspendida" : "Invitada"}
                       </span>
                     </td>
-                    <td className="tabular-nums">{o.pct_messages}%</td>
-                    <td className="tabular-nums">{o.pct_credits}%</td>
-                    <td className="tabular-nums">{o.wallet_balance.toLocaleString("es")}</td>
-                    <td className="tabular-nums">${o.variable_cost_usd.toFixed(2)}</td>
-                    <td className="tabular-nums">{o.gross_margin_pct}%</td>
+                    <td className="tabular-nums">{o.messages_count.toLocaleString("es")}</td>
                     <td className="text-right">
-                      {o.status !== "suspended" && (
+                      {o.status !== "active" ? (
                         <button
                           type="button"
-                          className="text-xs text-[oklch(0.45_0.15_25)]"
-                          onClick={() => suspend(o.id)}
+                          className="ops-row-action enable"
+                          onClick={() => setOrgStatus(o.id, "active")}
+                        >
+                          Habilitar
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="ops-row-action suspend"
+                          onClick={() => setOrgStatus(o.id, "suspended")}
                         >
                           Suspender
                         </button>
@@ -184,8 +191,8 @@ export default function OpsOrgsPage() {
                 ))}
               </tbody>
             </table>
-            {orgs.length === 0 && (
-              <p className="mt-4 text-sm text-[var(--ops-muted)]">Sin empresas aún.</p>
+            {filteredOrgs.length === 0 && (
+              <p className="ops-empty">{search ? "No encontramos empresas con esa búsqueda." : "Aún no hay empresas. Crea la primera para comenzar."}</p>
             )}
           </div>
         )}

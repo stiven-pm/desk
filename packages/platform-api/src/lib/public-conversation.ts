@@ -8,6 +8,8 @@ import {
   type VisitorSessionContext,
 } from "@chatbot/domain";
 import type { Env } from "../types";
+import { getOrgWhatsAppAccount, logWhatsAppDelivery } from "./meta-whatsapp/org-whatsapp-store";
+import { metaSendWhatsAppText } from "./meta-whatsapp/send-message";
 
 type ConversationNs = {
   getByName(name: string): { fetch(input: RequestInfo): Promise<Response> };
@@ -59,7 +61,7 @@ export async function initConversationDo(
     systemPrompt: string;
     hostComponents: string[];
     visitorContext?: VisitorSessionContext;
-    deliveryChannel?: "web" | "store";
+    deliveryChannel?: "web" | "store" | "whatsapp";
   },
 ): Promise<void> {
   const stub = conversationNs.getByName(`${params.orgId}:${params.conversationId}`);
@@ -338,6 +340,7 @@ export async function ensurePublicConversationDo(
     hostComponents: string[];
   },
   conversationId: string,
+  deliveryChannel?: "web" | "store" | "whatsapp",
 ): Promise<void> {
   const payload = {
     orgId: bot.orgId,
@@ -346,6 +349,7 @@ export async function ensurePublicConversationDo(
     model: bot.model,
     systemPrompt: bot.systemPrompt,
     hostComponents: bot.hostComponents,
+    deliveryChannel,
   };
   try {
     await initConversationDo(env.CONVERSATION, payload);
@@ -399,6 +403,30 @@ export async function findResumableConversation(
   return row ?? null;
 }
 
+/** Close expired visitor sessions before creating their replacement. */
+export async function closeExpiredVisitorConversations(
+  env: Env,
+  orgId: string,
+  botId: string,
+  visitorId: string,
+): Promise<number> {
+  const idle = visitorSessionIdleSqlOffset();
+  const maxAge = `-${VISITOR_SESSION_MAX_AGE_DAYS} days`;
+  const rows = await env.DB.prepare(
+    `SELECT id FROM conversations
+     WHERE org_id = ? AND bot_id = ? AND visitor_id = ?
+       AND phase != 'closed'
+       AND (updated_at < datetime('now', ?) OR created_at < datetime('now', ?))`,
+  )
+    .bind(orgId, botId, visitorId, idle, maxAge)
+    .all<{ id: string }>();
+
+  for (const row of rows.results ?? []) {
+    await closeConversationForIdle(env, orgId, row.id);
+  }
+  return rows.results?.length ?? 0;
+}
+
 export async function touchConversationActivity(
   db: D1Database,
   conversationId: string,
@@ -419,7 +447,12 @@ export async function touchConversationActivity(
     .run();
 }
 
-const IDLE_CLOSE_PHASES = new Set(["automated", "needs_human", "human_active"]);
+const IDLE_CLOSE_PHASES = new Set([
+  "automated",
+  "handoff_triage",
+  "needs_human",
+  "human_active",
+]);
 
 export async function closeConversationForIdle(
   env: Env,
@@ -432,7 +465,7 @@ export async function closeConversationForIdle(
     .bind(conversationId, orgId)
     .first<{ phase: string }>();
   if (!conv || !IDLE_CLOSE_PHASES.has(conv.phase)) return;
-  if (conv.phase === "needs_human" || conv.phase === "human_active") {
+  if (conv.phase !== "automated") {
     await closeConversationAfterHumanHandoff(env, orgId, conversationId);
     return;
   }
@@ -486,7 +519,7 @@ export async function closeIdleAutomatedConversations(
   const cutoff = visitorAutocloseIdleSqlOffset();
   const rows = await env.DB.prepare(
     `SELECT id, org_id FROM conversations
-     WHERE phase IN ('automated', 'needs_human', 'human_active')
+     WHERE phase IN ('automated', 'handoff_triage', 'needs_human', 'human_active')
        AND updated_at < datetime('now', ?)`,
   )
     .bind(cutoff)
@@ -498,4 +531,55 @@ export async function closeIdleAutomatedConversations(
     closed += 1;
   }
   return { closed };
+}
+
+/** Sends one WhatsApp inactivity reminder three minutes before session reset. */
+export async function warnIdleWhatsAppConversations(
+  env: Env,
+): Promise<{ sent: number }> {
+  const rows = await env.DB.prepare(
+    `SELECT id, org_id, visitor_id, updated_at FROM conversations
+     WHERE phase IN ('automated', 'needs_human', 'human_active')
+       AND visitor_id LIKE 'wa:%'
+       AND updated_at <= datetime('now', '-12 minutes')
+       AND updated_at > datetime('now', '-13 minutes')`,
+  ).all<{ id: string; org_id: string; visitor_id: string; updated_at: string }>();
+
+  let sent = 0;
+  for (const row of rows.results ?? []) {
+    const key = `wa-idle-warning:${row.org_id}:${row.id}`;
+    if ((await env.TENANT_CACHE.get(key)) === row.updated_at) continue;
+
+    const account = await getOrgWhatsAppAccount(env, row.org_id);
+    if (!account || account.status !== "connected") continue;
+    const result = await metaSendWhatsAppText(
+      env,
+      account,
+      row.visitor_id.slice(3),
+      "¿Quieres continuar esta conversación? Si respondes, seguimos aquí. Si no hay actividad, iniciaremos una conversación nueva en unos minutos.",
+    );
+    if (!result.ok) {
+      await logWhatsAppDelivery(env, {
+        orgId: row.org_id,
+        direction: "outbound",
+        phoneNumberId: account.phone_number_id ?? undefined,
+        severity: "warning",
+        code: "visitor_idle_warning_failed",
+        summary: "No se pudo enviar el aviso de inactividad",
+      });
+      continue;
+    }
+    await env.TENANT_CACHE.put(key, row.updated_at, { expirationTtl: 7 * 24 * 60 * 60 });
+    await logWhatsAppDelivery(env, {
+      orgId: row.org_id,
+      direction: "outbound",
+      phoneNumberId: account.phone_number_id ?? undefined,
+      waMessageId: result.messageId,
+      severity: "info",
+      code: "visitor_idle_warning_sent",
+      summary: "Aviso de inactividad enviado",
+    });
+    sent += 1;
+  }
+  return { sent };
 }

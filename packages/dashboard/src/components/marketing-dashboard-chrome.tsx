@@ -29,10 +29,10 @@ export function MarketingDashboardChrome({
 }) {
   return (
     <div
-      className="pointer-events-none select-none overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] shadow-[0_8px_30px_oklch(0.2_0.02_55/0.08)]"
+      className="pointer-events-none select-none overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-elevated)]"
       aria-hidden
     >
-      <header className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--card)] px-4 py-2.5 pb-3 sm:px-5">
+      <header className="nav-dark flex items-center gap-2 px-4 py-2.5 sm:px-5">
         <DeskLogo variant="mark" />
         <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
           {NAV.map((tab) => {
@@ -45,15 +45,13 @@ export function MarketingDashboardChrome({
                 key={tab.label}
                 className={[
                   "relative shrink-0 px-2.5 py-1.5 text-sm sm:px-3",
-                  active
-                    ? "font-semibold text-[var(--foreground)]"
-                    : "font-medium text-[var(--muted)]",
+                  active ? "font-semibold text-white" : "font-medium text-[var(--desk-muted)]",
                 ].join(" ")}
               >
                 {tab.label}
                 {active ? (
                   <span
-                    className="absolute inset-x-1.5 -bottom-2 h-0.5 rounded-full bg-[var(--foreground)]"
+                    className="absolute inset-x-1.5 -bottom-2 h-0.5 rounded-full bg-[var(--brand-500)]"
                     aria-hidden
                   />
                 ) : null}
@@ -62,7 +60,7 @@ export function MarketingDashboardChrome({
           })}
         </nav>
         <span
-          className="hidden size-8 shrink-0 rounded-full bg-[var(--muted-bg)] sm:block"
+          className="hidden size-8 shrink-0 rounded-full border border-[var(--desk-border)] bg-white/10 sm:block"
           aria-hidden
         />
       </header>
@@ -70,7 +68,7 @@ export function MarketingDashboardChrome({
       <div className="bg-[var(--background)] px-4 py-5 sm:px-5">
         {showConfigTabs ? (
           <>
-            <p className="text-xs text-[var(--muted)]">Configuración</p>
+            <p className="text-xs font-medium text-[var(--muted)]">Configuración</p>
             <div className="mt-3 flex flex-wrap gap-1 border-b border-[var(--border)]">
               {CONFIG_TABS.map((t) => (
                 <span
@@ -78,7 +76,7 @@ export function MarketingDashboardChrome({
                   className={[
                     "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
                     configTab === t.id
-                      ? "border-[var(--foreground)] text-[var(--foreground)]"
+                      ? "border-[var(--primary)] text-[var(--foreground)]"
                       : "border-transparent text-[var(--muted)]",
                   ].join(" ")}
                 >

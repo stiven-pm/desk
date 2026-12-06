@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { LEGAL_ENTITY } from "@/content/legal/entity";
+import { Shell } from "@/components/shell";
 
 export function LegalProse({
   title,
@@ -9,6 +10,7 @@ export function LegalProse({
   children,
   nav,
   alternate,
+  skipTitle = false,
 }: {
   title: string;
   lastUpdated: string;
@@ -17,6 +19,8 @@ export function LegalProse({
   nav?: { href: string; label: string }[];
   /** Link to the other language version of the same document. */
   alternate?: { href: string; label: string };
+  /** Cuando la página ya tiene MarketingHero. */
+  skipTitle?: boolean;
 }) {
   const alt =
     alternate ??
@@ -25,9 +29,11 @@ export function LegalProse({
       : { href: "/privacy", label: "English" });
 
   return (
-    <article className="mx-auto max-w-3xl px-6 py-16 text-[15px] leading-relaxed">
-      <h1 className="font-display text-3xl">{title}</h1>
-      <p className="mt-3 text-sm text-[var(--muted)]">
+    <Shell
+      className={`max-w-3xl text-[15px] leading-relaxed ${skipTitle ? "pb-16 pt-8" : "py-16"}`}
+    >
+      {skipTitle ? null : <h1 className="font-display text-3xl">{title}</h1>}
+      <p className={`text-sm text-[var(--muted)] ${skipTitle ? "" : "mt-3"}`}>
         {lang === "en" ? "Last updated" : "Última actualización"}: {lastUpdated} ·{" "}
         {LEGAL_ENTITY.legalName}
         {LEGAL_ENTITY.taxId ? ` · NIT ${LEGAL_ENTITY.taxId}` : ""} ·{" "}
@@ -65,6 +71,6 @@ export function LegalProse({
         </a>
         .
       </p>
-    </article>
+    </Shell>
   );
 }

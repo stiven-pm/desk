@@ -2,8 +2,41 @@ import type { VisitorTurnIntent } from "@chatbot/domain";
 
 export type { VisitorTurnIntent };
 
+function normalizedVisitorText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+export function isSimpleVisitorGreeting(text: string): boolean {
+  const normalized = normalizedVisitorText(text);
+  return /^(hola|buenos dias|buenas tardes|buenas noches|buenas|buen dia|hey|hi|hello|que tal|como estas)$/.test(
+    normalized,
+  );
+}
+
+export function isVisitorSupportRequest(text: string): boolean {
+  const normalized = normalizedVisitorText(text);
+  return /\b(soporte|ayuda|problema|falla|error|no funciona|no sirve|reclamo|consulta tecnica)\b/.test(
+    normalized,
+  );
+}
+
 export function classifyVisitorTurn(text: string): VisitorTurnIntent {
-  if (!text.trim()) return "small_talk";
+  const normalized = normalizedVisitorText(text);
+  if (
+    !normalized ||
+    isSimpleVisitorGreeting(text) ||
+    /^(gracias|muchas gracias|ok|okay|listo)$/.test(
+      normalized,
+    )
+  ) {
+    return "small_talk";
+  }
   return "general";
 }
 
@@ -12,7 +45,11 @@ export function shouldAttachCommerceTools(opts: {
   cartLineCount: number;
   hasNativeCatalog?: boolean;
   orgHasCommerce?: boolean;
+  visitorIntent?: VisitorTurnIntent;
 }): boolean {
+  if (opts.visitorIntent === "small_talk" && opts.cartLineCount === 0) {
+    return false;
+  }
   if (opts.hasNativeCatalog) return true;
   if (opts.cartLineCount > 0) return true;
   return Boolean(opts.orgHasCommerce);
@@ -24,44 +61,8 @@ export function shouldInjectNativeCatalogContext(opts?: {
   return Boolean(opts?.attachCommerce);
 }
 
-export function nativeCatalogPromptCompact(_intent: VisitorTurnIntent): boolean {
+export function nativeCatalogPromptCompact(
+  _intent: VisitorTurnIntent,
+): boolean {
   return true;
-}
-
-export type VisitorTurnHandler =
-  | "native"
-  | "small_talk"
-  | "llm"
-  | "handoff";
-
-export function logVisitorTurn(meta: {
-  orgId: string;
-  conversationId: string | null;
-  channel: string;
-  intent: VisitorTurnIntent;
-  phase: string;
-  handler: VisitorTurnHandler;
-}): void {
-  console.error(
-    JSON.stringify({
-      tag: "desk_visitor_turn",
-      ...meta,
-      at: new Date().toISOString(),
-    }),
-  );
-}
-
-export function logLlmVisitorFailure(meta: {
-  orgId: string;
-  conversationId: string | null;
-  reason: string;
-  intent?: VisitorTurnIntent;
-}): void {
-  console.error(
-    JSON.stringify({
-      tag: "desk_llm_visitor_failure",
-      ...meta,
-      at: new Date().toISOString(),
-    }),
-  );
 }

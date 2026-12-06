@@ -2,7 +2,7 @@
  * Replay a captured Workers AI payload against multiple models.
  *
  * Usage:
- *   REPLAY_MODELS=@cf/zai-org/glm-5.3-flash,@cf/deepseek-ai/deepseek-v4-flash-0731 \
+ *   REPLAY_MODELS=@cf/deepseek-ai/deepseek-v4.1-flash-1017 \
  *   CF_ACCOUNT_ID=... CF_API_TOKEN=... \
  *   node --env-file=.env.test scripts/replay-llm.mjs payload.json
  */

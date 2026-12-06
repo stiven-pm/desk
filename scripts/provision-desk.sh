@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idempotente: crea D1/KV de Desk si no existen (por entorno).
+# Idempotente: crea D1/KV y DNS wildcard de Desk si faltan (por entorno).
 set -euo pipefail
 TARGET="${1:?test|production}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +36,17 @@ fi
 
 cd "$ROOT"
 
-if ! npx wrangler d1 list --json | python3 -c "import json,sys; n='$D1_NAME'; sys.exit(0 if any(d.get('name')==n for d in json.load(sys.stdin)) else 1)"; then
+if ! d1_list_out="$(npx wrangler d1 list --json 2>&1)"; then
+  echo "provision-desk: could not list D1 databases; refusing to create a database on an uncertain result." >&2
+  echo "$d1_list_out" >&2
+  exit 1
+fi
+if ! printf '%s' "$d1_list_out" | python3 -c 'import json,sys; raw=sys.stdin.read(); start=raw.find("["); json.loads(raw[start:])' >/dev/null; then
+  echo "provision-desk: D1 list returned invalid JSON; refusing to create a database." >&2
+  echo "$d1_list_out" >&2
+  exit 1
+fi
+if ! printf '%s' "$d1_list_out" | python3 -c "import json,sys; raw=sys.stdin.read(); data=json.loads(raw[raw.find('['):]); n='$D1_NAME'; sys.exit(0 if any(d.get('name')==n for d in data) else 1)"; then
   echo "Creating D1: $D1_NAME"
   npx wrangler d1 create "$D1_NAME"
 fi
@@ -70,3 +80,5 @@ done
 if [[ "$kv_fail" -ne 0 ]]; then
   exit 1
 fi
+
+python3 "$ROOT/scripts/provision-desk-dns.py" "$TARGET"

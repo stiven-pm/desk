@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PUBLIC_BUYER_FAQ } from "@chatbot/domain";
 import { MarketingShell } from "@/components/marketing-shell";
+import { MarketingHero } from "@/components/marketing-hero";
+import { Shell } from "@/components/shell";
 import { LEGAL_ENTITY } from "@/content/legal/entity";
 
 export const metadata: Metadata = {
@@ -14,9 +16,17 @@ export const metadata: Metadata = {
 export default function PreguntasPage() {
   return (
     <MarketingShell>
-      <article className="mx-auto max-w-3xl px-6 py-16 text-[15px] leading-relaxed">
-        <h1 className="font-display text-3xl">Preguntas frecuentes</h1>
-        <p className="mt-3 text-sm text-[var(--muted)]">
+      <MarketingHero
+        eyebrow="Compradores"
+        title="Preguntas frecuentes"
+        description="Pagos, créditos, topes, IA y cancelación — respuestas directas antes de pagar."
+        primaryHref="/register"
+        primaryLabel="Comenzar gratis →"
+        secondaryHref="/pricing"
+        secondaryLabel="Ver precios"
+      />
+      <Shell className="max-w-3xl py-14 text-[15px] leading-relaxed">
+        <p className="text-sm text-[var(--muted)]">
           Respuestas directas para evaluar Desk antes de pagar. {LEGAL_ENTITY.legalName} · NIT {LEGAL_ENTITY.taxId}
         </p>
         <p className="mt-2 text-sm">
@@ -45,7 +55,7 @@ export default function PreguntasPage() {
             </section>
           ))}
         </div>
-      </article>
+      </Shell>
     </MarketingShell>
   );
 }

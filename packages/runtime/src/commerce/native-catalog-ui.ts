@@ -1,7 +1,12 @@
 import { COMMERCE_VISITOR_LABEL, NATIVE_COMMERCE_LEAD } from "@chatbot/domain";
 import { parseAssistantUi, DESK_UI_FENCE } from "@chatbot/chat-ui";
+import type { ProductItem } from "@chatbot/chat-ui/types";
 import type { NativeProductRow } from "./native-catalog";
-import { chatCatalogTitle, buildNativeCatalogVisitorFallback } from "./native-catalog";
+import {
+  buildNativeCatalogVisitorFallback,
+  chatCatalogDescription,
+  chatCatalogTitle,
+} from "./native-catalog";
 import { formatCatalogStockLabel } from "./stock-availability";
 import { deskCmdProduct } from "@chatbot/domain";
 
@@ -99,8 +104,9 @@ export function catalogItemsFromToolProducts(products: CommerceToolProduct[]) {
 }
 
 function productCatalogDeskUiFence(
-  items: ReturnType<typeof catalogItemsFromRows>,
+  items: ProductItem[],
   buttonLabel: string,
+  nextPageOffset?: number,
 ): string {
   return `\n\`\`\`${DESK_UI_FENCE}\n${JSON.stringify({
     blocks: [
@@ -108,6 +114,7 @@ function productCatalogDeskUiFence(
         type: "product_catalog",
         buttonLabel: buttonLabel.slice(0, 80),
         items,
+        ...(nextPageOffset != null ? { nextPageOffset } : {}),
       },
     ],
   })}\n\`\`\``;
@@ -140,13 +147,14 @@ function cleanCatalogProse(assistantText: string): string {
 export function mergeProductCatalogPickerDeskUi(
   assistantText: string,
   rows: NativeProductRow[],
-  buttonLabel = COMMERCE_VISITOR_LABEL.catalogModalButton,
+  buttonLabel: string = COMMERCE_VISITOR_LABEL.catalogModalButton,
+  nextPageOffset?: number,
 ): string {
   if (!rows.length) return assistantText;
   if (hasCatalogPickerBlock(assistantText)) return assistantText;
   const items = catalogItemsFromRows(rows);
   const cleanProse = cleanCatalogProse(assistantText);
-  const fence = productCatalogDeskUiFence(items, buttonLabel);
+  const fence = productCatalogDeskUiFence(items, buttonLabel, nextPageOffset);
   if (!cleanProse) return fence.trimStart();
   return `${cleanProse}${fence}`;
 }
@@ -168,10 +176,12 @@ export function buildProductCatalogPickerDeskUi(
   rows: NativeProductRow[],
   buttonLabel = COMMERCE_VISITOR_LABEL.catalogModalButton,
   intro?: string,
+  pageOffset = 0,
 ): string {
   if (!rows.length) return buildNativeCatalogVisitorFallback([]);
   const prose = intro?.trim() ?? NATIVE_COMMERCE_LEAD.catalogBrowse;
-  return mergeProductCatalogPickerDeskUi(prose, rows, buttonLabel);
+  const nextOffset = rows.length > 9 ? pageOffset + 9 : undefined;
+  return mergeProductCatalogPickerDeskUi(prose, rows, buttonLabel, nextOffset);
 }
 
 function nativeProductItems(rows: NativeProductRow[]) {

@@ -19,10 +19,6 @@ export function ConfiguracionIntegracionesSection() {
           productos; lo que ya guardaste no se borra.
         </p>
       )}
-      <p className="text-sm text-[var(--muted)]">
-        Pasarelas de pago y conexiones habilitadas para tu negocio. El webhook de
-        cobros aparece en cada pasarela al activarla.
-      </p>
       <div className="mt-6">
         <NativeInventoryOptIn />
         <DeskIntegrationsPanel />

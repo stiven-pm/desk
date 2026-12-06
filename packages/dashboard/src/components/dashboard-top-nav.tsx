@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DeskLogo } from "@/components/desk-logo";
+import { MarketingBrand } from "@/components/marketing-brand";
 import { DashboardProfileMenu } from "@/components/dashboard-profile-menu";
+import { Shell } from "@/components/shell";
 import { useNativeInventory } from "@/lib/use-native-inventory";
 import { useMemberAccess } from "@/lib/member-access-context";
 import {
   canOpenBilling,
   canOpenMetrics,
   canOpenPanel,
+  canOpenSettings,
   hasCapability,
 } from "@/lib/member-access-ui";
 
@@ -23,7 +25,7 @@ const BASE_TABS: NavTab[] = [
   {
     href: "/dashboard/metrics",
     label: "Inicio",
-    isActive: (p: string) => p === "/dashboard/metrics",
+    isActive: (p: string) => p === "/dashboard/metrics" || p === "/dashboard",
   },
   {
     href: "/dashboard/panel",
@@ -37,6 +39,11 @@ const BASE_TABS: NavTab[] = [
     href: "/dashboard/billing",
     label: "Uso",
     isActive: (p: string) => p === "/dashboard/billing",
+  },
+  {
+    href: "/dashboard/configuracion",
+    label: "Config",
+    isActive: (p: string) => p === "/dashboard/configuracion",
   },
 ];
 
@@ -67,42 +74,42 @@ export function DashboardTopNav() {
     if (tab.href === "/dashboard/metrics") return canOpenMetrics(member);
     if (tab.href === "/dashboard/panel") return canOpenPanel(member);
     if (tab.href === "/dashboard/billing") return canOpenBilling(member);
+    if (tab.href === "/dashboard/configuracion") return canOpenSettings(member);
     return true;
   });
 
   return (
-    <header
-      className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--card)] px-4 py-2.5 pb-3 sm:px-6"
-      aria-label="Navegación del panel"
-    >
-      <DeskLogo variant="mark" href="/dashboard/metrics" />
-      <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-        {tabs.map((tab) => {
-          const active = tab.isActive(pathname);
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={active ? "page" : undefined}
-              className={[
-                "relative shrink-0 px-2.5 py-1.5 text-sm transition-colors sm:px-3",
-                active
-                  ? "font-semibold text-[var(--foreground)]"
-                  : "font-medium text-[var(--muted)] hover:text-[var(--foreground)]",
-              ].join(" ")}
-            >
-              {tab.label}
-              {active ? (
-                <span
-                  className="absolute inset-x-1.5 -bottom-2 h-0.5 rounded-full bg-[var(--foreground)]"
-                  aria-hidden
-                />
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
-      <DashboardProfileMenu />
+    <header className="nav-dark sticky top-0 z-40" aria-label="Navegación del panel">
+      <Shell className="flex items-center gap-3 py-2.5 md:gap-4 md:py-3">
+        <MarketingBrand href="/dashboard/metrics" tone="dark" />
+        <nav className="nav-scroll flex min-w-0 flex-1 items-center gap-0.5">
+          {tabs.map((tab) => {
+            const active = tab.isActive(pathname);
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                aria-current={active ? "page" : undefined}
+                className={[
+                  "relative shrink-0 rounded-md px-2.5 py-1.5 text-sm transition-colors sm:px-3",
+                  active
+                    ? "font-semibold text-white"
+                    : "font-medium text-[var(--desk-muted)] hover:bg-white/5 hover:text-white",
+                ].join(" ")}
+              >
+                {tab.label}
+                {active ? (
+                  <span
+                    className="absolute inset-x-2 -bottom-2.5 h-0.5 rounded-full bg-[var(--signal)]"
+                    aria-hidden
+                  />
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+        <DashboardProfileMenu variant="dark" />
+      </Shell>
     </header>
   );
 }
