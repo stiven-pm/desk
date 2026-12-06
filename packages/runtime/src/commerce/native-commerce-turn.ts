@@ -306,12 +306,7 @@ async function startPickQuantity(args: {
   return nativeTurn(
     buildQuantityPickerDeskUi(args.row, maxAdd),
     "pick_qty",
-    {
-      actionProductId: args.row.id,
-      harnessExtraChoices: [1, 2, 3]
-        .filter((quantity) => quantity <= maxAdd)
-        .map((quantity) => ({ label: `${quantity}`, message: `${quantity}` })),
-    },
+    { actionProductId: args.row.id },
   );
 }
 
@@ -670,18 +665,21 @@ export async function tryNativeCommerceTurn(args: {
 
   if (ux?.mode === "confirm_add") {
     const answer = normalizeVisitorChoice(trimmed);
+    if (/^(anadir al carrito|agregar al carrito|anadir|agregar)$/.test(answer)) {
+      const row = await getPublishedProduct(db, orgId, ux.productId);
+      if (!row) {
+        clearUx();
+        return nativeTurn(NATIVE_COMMERCE_LEAD.productUnavailable, "faq");
+      }
+      return startPickQuantity({ db, orgId, row, setMeta, svc });
+    }
     if (/^(si|claro|dale|agregar|anadir|ok|okay|de una)$/.test(answer)) {
       const row = await getPublishedProduct(db, orgId, ux.productId);
-      clearUx();
-      if (!row) return nativeTurn(NATIVE_COMMERCE_LEAD.productUnavailable, "faq");
-      return addProductWithQuantity({
-        db,
-        orgId,
-        row,
-        quantity: 1,
-        setMeta,
-        svc,
-      });
+      if (!row) {
+        clearUx();
+        return nativeTurn(NATIVE_COMMERCE_LEAD.productUnavailable, "faq");
+      }
+      return startPickQuantity({ db, orgId, row, setMeta, svc });
     }
     if (/^(no|ahora no|cancelar|dejalo|dejarlo)$/.test(answer)) {
       clearUx();

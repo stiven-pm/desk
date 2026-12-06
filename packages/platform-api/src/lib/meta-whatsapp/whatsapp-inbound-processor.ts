@@ -97,7 +97,10 @@ export async function processMetaWhatsAppWebhook(
       const batch = isEcho
         ? (change.value?.message_echoes ?? [])
         : (change.value?.messages ?? []);
-      const deferredVisitorEnqueues: Array<() => Promise<void>> = [];
+      const deferredVisitorEnqueues = new Map<
+        string,
+        { inputs: DebouncedVisitorInput[]; enqueue: () => Promise<void> }
+      >();
 
       for (const msg of batch) {
         const msgType = (msg.type ?? "text").toLowerCase();
@@ -252,28 +255,37 @@ export async function processMetaWhatsAppWebhook(
             }
             input = { text, messageId };
           }
-          deferredVisitorEnqueues.push(async () => {
-            await enqueueDebouncedVisitorMessage(
-              env,
-              { orgId: bot.orgId, botId: bot.botId, phoneNumberId, from, inputs: [input], messageId },
-              async (combined) => {
-                const acc = await getOrgWhatsAppAccount(env, combined.orgId);
-                const resolved = await Promise.all(combined.inputs.map(async (item) => {
-                  if ("text" in item) return item.text;
-                  if (!acc) return null;
-                  const mediaMessage = item.media.message as WaInboundMessage;
-                  return await enrichInboundMediaText(env, acc, item.media.type, mediaMessage, {
-                    orgId: combined.orgId,
-                    phoneNumberId: combined.phoneNumberId,
-                    waMessageId: item.messageId,
-                  });
-                }));
-                const text = resolved.filter((part): part is string => Boolean(part?.trim())).join("\n").trim();
-                const lastMessageId = [...combined.inputs].reverse().find((item) => item.messageId)?.messageId;
-                if (text) await runVisitor({ ...combined, text }, lastMessageId);
-              },
-            );
-          });
+          const debounceGroupKey = `${bot.orgId}:${from.replace(/\D/g, "")}`;
+          let deferred = deferredVisitorEnqueues.get(debounceGroupKey);
+          if (!deferred) {
+            const inputs = [input];
+            const enqueue = async () => {
+              await enqueueDebouncedVisitorMessage(
+                env,
+                { orgId: bot.orgId, botId: bot.botId, phoneNumberId, from, inputs },
+                async (combined) => {
+                  const acc = await getOrgWhatsAppAccount(env, combined.orgId);
+                  const resolved = await Promise.all(combined.inputs.map(async (item) => {
+                    if ("text" in item) return item.text;
+                    if (!acc) return null;
+                    const mediaMessage = item.media.message as WaInboundMessage;
+                    return await enrichInboundMediaText(env, acc, item.media.type, mediaMessage, {
+                      orgId: combined.orgId,
+                      phoneNumberId: combined.phoneNumberId,
+                      waMessageId: item.messageId,
+                    });
+                  }));
+                  const text = resolved.filter((part): part is string => Boolean(part?.trim())).join("\n").trim();
+                  const lastMessageId = [...combined.inputs].reverse().find((item) => item.messageId)?.messageId;
+                  if (text) await runVisitor({ ...combined, text }, lastMessageId);
+                },
+              );
+            };
+            deferred = { inputs, enqueue };
+            deferredVisitorEnqueues.set(debounceGroupKey, deferred);
+          } else {
+            deferred.inputs.push(input);
+          }
           processed += 1;
         } else {
           const text = await resolveVisitorInputText(env, account, msg, bot.orgId, from, phoneNumberId, messageId);
@@ -294,7 +306,9 @@ export async function processMetaWhatsAppWebhook(
           else skipped += 1;
         }
       }
-      await Promise.all(deferredVisitorEnqueues.map((enqueue) => enqueue()));
+      await Promise.all(
+        [...deferredVisitorEnqueues.values()].map((deferred) => deferred.enqueue()),
+      );
     }
   }
 
@@ -372,8 +386,8 @@ export function extractMessageText(msg: WaInboundMessage): string | null {
       null
     );
   }
-  if (t === "image") return "[Imagen recibida]";
-  if (t === "audio" || t === "voice") return "[Audio recibido]";
+  if (t === "image") return "[Imagen]: no se pudo procesar la imagen.";
+  if (t === "audio" || t === "voice") return "[Audio]: no se pudo procesar el audio.";
   if (t === "document") return "[Documento recibido]";
   if (t === "video") return "[Video recibido]";
   if (t === "sticker") return "[Sticker]";

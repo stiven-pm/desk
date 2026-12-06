@@ -60,7 +60,13 @@ async function mergeDebouncedState(
     await env.TENANT_CACHE.put(k, JSON.stringify(next), { expirationTtl: 90 });
     const verify = (await env.TENANT_CACHE.get(k, "json")) as DebounceState | null;
     if (verify?.v === myV && verify.inputs.length === next.inputs.length) {
-      return myV;
+      // A second webhook can read the same prior value while its peer writes.
+      // Briefly let competing appends settle, then retry if ours was replaced.
+      await delay(40);
+      const settled = (await env.TENANT_CACHE.get(k, "json")) as DebounceState | null;
+      if (settled?.v === myV && settled.inputs.length === next.inputs.length) {
+        return myV;
+      }
     }
     await delay(25 + attempt * 10);
   }

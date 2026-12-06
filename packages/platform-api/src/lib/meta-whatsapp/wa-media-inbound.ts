@@ -27,7 +27,7 @@ export async function enrichInboundMediaText(env: Env, account: OrgWhatsAppAccou
     return await enrichInboundMediaTextInner(env, account, type, msg, logCtx);
   } catch (e) {
     await logMedia(env, logCtx, "error", "media_pipeline_exception", e instanceof Error ? e.message : "media processing failed", { type });
-    return fallbackLabel(type, "degraded");
+    return unavailableMediaText(type);
   }
 }
 
@@ -36,40 +36,40 @@ async function enrichInboundMediaTextInner(env: Env, account: OrgWhatsAppAccount
   if (!mediaId) return null;
   const caption = msg.image?.caption?.trim();
   const token = await decryptAccountToken(env, account);
-  if (!token) return caption || fallbackLabel(type, "degraded");
+  if (!token) return unavailableMediaText(type, caption);
 
   const meta = await metaGraphFetch<{ url?: string; mime_type?: string }>(env, { accessToken: token, path: mediaId, method: "GET" });
   if (!meta.ok || !meta.data.url) {
     await logMedia(env, logCtx, "warning", "media_meta_failed", "Meta no devolvió URL de media", { type });
-    return caption || fallbackLabel(type, "degraded");
+    return unavailableMediaText(type, caption);
   }
   let file: ArrayBuffer;
   try {
     const response = await fetch(meta.data.url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(MEDIA_FETCH_MS) });
-    if (!response.ok) return caption || fallbackLabel(type, "degraded");
+    if (!response.ok) return unavailableMediaText(type, caption);
     file = await response.arrayBuffer();
   } catch (e) {
     await logMedia(env, logCtx, "warning", "media_download_failed", e instanceof Error ? e.message : "media download failed", { type });
-    return caption || fallbackLabel(type, "degraded");
+    return unavailableMediaText(type, caption);
   }
   const maxBytes = parsePositiveInt(env.WA_MEDIA_MAX_FETCH_BYTES, DEFAULT_MAX_FETCH_BYTES);
   if (file.byteLength > maxBytes) {
     await logMedia(env, logCtx, "warning", "media_too_large", "Media excede el límite de descarga", { type, bytes: file.byteLength, limit: maxBytes });
-    return caption || fallbackLabel(type, "degraded");
+    return unavailableMediaText(type, caption);
   }
 
   if (type !== "image" && type !== "audio" && type !== "voice") return fallbackLabel(type, "neutral");
   if (file.byteLength > MAX_MEDIA_FOR_MODEL_BYTES) {
     await logMedia(env, logCtx, "warning", "media_model_size_limit", "Media excede el límite del proveedor de IA", { type, bytes: file.byteLength });
-    return caption || fallbackLabel(type, "degraded");
+    return unavailableMediaText(type, caption);
   }
   const settings = await loadAiSettings(env, logCtx.orgId);
   if (!settings) {
     await logMedia(env, logCtx, "warning", "media_ai_not_configured", "La empresa no tiene proveedor de IA configurado", { type });
-    return caption || fallbackLabel(type, "degraded");
+    return unavailableMediaText(type, caption);
   }
   const apiKey = await decryptSecret(settings.api_key_enc, env.ENCRYPTION_KEY ?? "");
-  if (!apiKey) return caption || fallbackLabel(type, "degraded");
+  if (!apiKey) return unavailableMediaText(type, caption);
   const mime = meta.data.mime_type || (type === "image" ? "image/jpeg" : "audio/ogg");
   try {
     const text = type === "image"
@@ -85,7 +85,7 @@ async function enrichInboundMediaTextInner(env: Env, account: OrgWhatsAppAccount
   } catch (e) {
     await logMedia(env, logCtx, "warning", "media_provider_error", e instanceof Error ? e.message : "tenant provider media request failed", { type, provider: settings.provider });
   }
-  return caption || fallbackLabel(type, "degraded");
+  return unavailableMediaText(type, caption);
 }
 
 async function loadAiSettings(env: Env, orgId: string): Promise<AiSettings | null> {
@@ -186,4 +186,14 @@ function fallbackLabel(type: string, mode: "neutral" | "degraded"): string {
   if (type === "document") return "[Documento recibido]";
   if (type === "video") return "[Video recibido]";
   return `[Mensaje tipo ${type}]`;
+}
+
+function unavailableMediaText(type: string, caption?: string): string {
+  const audio = type === "audio" || type === "voice";
+  if (type !== "image" && !audio) return fallbackLabel(type, "degraded");
+  const tag = audio ? "[Audio]" : "[Imagen]";
+  const explanation = audio
+    ? "No pude transcribir el audio; pide que escriba su mensaje."
+    : "No pude analizar la imagen; pide que describa qué necesita.";
+  return [caption?.trim(), `${tag}: ${explanation}`].filter(Boolean).join("\n");
 }
