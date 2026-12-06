@@ -147,7 +147,7 @@ export function resolveVisitorActions(
           items,
           seen,
           deskCommandDisplayLabel({ kind: "add", productId: input.productId }),
-          deskCmdAdd(input.productId, 1),
+          deskCmdAdd(input.productId),
         );
       }
       pushChoice(
@@ -220,6 +220,7 @@ export function resolveVisitorActions(
           deskCommandDisplayLabel({ kind: "cart" }),
           DESK_CMD_CART,
         );
+        pushChoice(items, seen, deskCommandDisplayLabel({ kind: "menu" }), DESK_CMD_MENU);
       }
       break;
     case "pending_offer":

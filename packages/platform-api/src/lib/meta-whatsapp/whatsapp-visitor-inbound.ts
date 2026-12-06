@@ -119,11 +119,11 @@ export async function processVisitorWhatsAppMessage(args: {
   }
 
   let assistantText = (data.assistantText ?? data.text ?? "").trim();
-  if (isMediaSimilarityRequest(text)) {
+  if (/\[(?:imagen|audio)\]/i.test(text)) {
     const parsed = parseAssistantUi(assistantText);
     const usableProse = parsed.prose.replace(/^\s*desk-ui\s*$/gim, "").trim();
     if (!usableProse) {
-      assistantText = "Puedo ayudarte a buscar algo parecido. ¿Quieres que te muestre las opciones disponibles?";
+      assistantText = "No pude preparar una respuesta útil con ese contenido. ¿Puedes contarme qué necesitas saber?";
     }
   }
   const phaseAfter = data.phase ?? phaseBefore;
@@ -264,11 +264,6 @@ export async function processVisitorWhatsAppMessage(args: {
   }
 
   return "processed";
-}
-
-function isMediaSimilarityRequest(text: string): boolean {
-  return /\[(?:imagen|audio)\]/i.test(text) &&
-    /\b(similar|parecid[oa]s?|semejantes?|como\s+(?:este|esta|esto)|igual(?:es)?\s+a)\b/i.test(text);
 }
 
 export function visitorBotActive(bot: BotPublicConfig): boolean {

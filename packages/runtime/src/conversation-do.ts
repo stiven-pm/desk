@@ -767,16 +767,13 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     const ragContext = await this.retrieveContext(
       commandText.trim().slice(0, 800),
     );
-    const mediaSimilarityTurn =
-      /\[(?:imagen|audio)\]/i.test(commandText) &&
-      /\b(similar|parecid[oa]s?|semejantes?|como\s+(?:este|esta|esto))\b/i.test(commandText);
     const chatHistory = this.loadAgentChatHistory();
     const reply = await this.callLlm(
       commandText,
       intent,
       ragContext,
       handlers,
-      mediaSimilarityTurn ? chatHistory.slice(-1) : chatHistory,
+      chatHistory,
     );
     const svcForUi = this.env.DB ? this.commerceService() : null;
     let assistantBody = reply.text;
@@ -1475,9 +1472,7 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
     llmFailureReason?: string;
   }> {
     const supportRequest = isVisitorSupportRequest(userText);
-    const mediaSimilarityTurn =
-      /\[(?:imagen|audio)\]/i.test(userText) &&
-      /\b(similar|parecid[oa]s?|semejantes?|como\s+(?:este|esta|esto))\b/i.test(userText);
+    const currentTurnHasMedia = /\[(?:imagen|audio)\]/i.test(userText);
     let orgHasCommerce = Boolean(this.env.DB && this.botId);
     if (orgHasCommerce && this.env.DB) {
       const cfg = await this.env.DB.prepare(
@@ -1602,8 +1597,8 @@ export class ConversationDO extends DurableObject<ConversationEnv> {
       supportRequest
         ? `${baseSystem}\n\nEl visitante solicita ayuda o soporte. Atiende esa consulta directamente, con tono empático y sin ofrecer productos ni iniciar una compra, salvo que lo pida explícitamente.`
         : baseSystem,
-      mediaSimilarityTurn
-        ? "En esta consulta, usa el audio o la imagen adjuntos en el mensaje actual como referencia principal. No arrastres productos mencionados por ti en turnos anteriores ni empieces con ellos, salvo que el visitante los nombre explícitamente en este mensaje. Responde primero si hay algo parecido y por qué; ofrece el catálogo solo como siguiente paso."
+      currentTurnHasMedia
+        ? "El mensaje actual incluye contenido de audio o imagen. Interpreta la petición completa usando su texto, transcripción, pie y descripción multimedia junto con la conversación pertinente. Atiende la petición concreta; no asumas que el visitante saluda o pide el menú por adjuntar medios. Si falta información o no puedes identificar lo necesario con confianza, dilo claramente y haz una pregunta concreta. No inventes reconocimiento, disponibilidad ni coincidencias."
         : "",
     ].filter(Boolean).join("\n\n");
 

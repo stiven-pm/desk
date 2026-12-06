@@ -108,6 +108,18 @@ describe("resolveVisitorActions", () => {
     });
     expect(items.length).toBeLessThanOrEqual(MAX_VISITOR_ACTION_BUTTONS);
     expect(items.some((i) => i.message === DESK_CMD_PAY)).toBe(true);
+    expect(items.some((i) => i.message === DESK_CMD_MENU)).toBe(true);
+  });
+
+  it("detalle de producto pide cantidad antes de agregar", () => {
+    const items = resolveVisitorActions({
+      turnKind: "product_detail",
+      phase: "automated",
+      cartLineCount: 0,
+      hasPublishedCatalog: true,
+      productId: "product-1",
+    });
+    expect(items[0]?.message).toBe("__desk:add:product-1__");
   });
 
   it("fulfillment_mode expone recoger y domicilio", () => {

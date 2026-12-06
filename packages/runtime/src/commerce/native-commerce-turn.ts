@@ -306,7 +306,12 @@ async function startPickQuantity(args: {
   return nativeTurn(
     buildQuantityPickerDeskUi(args.row, maxAdd),
     "pick_qty",
-    { actionProductId: args.row.id },
+    {
+      actionProductId: args.row.id,
+      harnessExtraChoices: [1, 2, 3]
+        .filter((quantity) => quantity <= maxAdd)
+        .map((quantity) => ({ label: `${quantity}`, message: `${quantity}` })),
+    },
   );
 }
 

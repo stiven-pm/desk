@@ -53,27 +53,28 @@ describe("resolveCommerceProductSearch", () => {
     ).toEqual({ mode: "search", queryForSql: "te" });
   });
 
-  it("search degrada a browse si query es frase larga", () => {
+  it("search conserva solo cinco términos en una frase larga", () => {
     const r = resolveCommerceProductSearch({
       mode: "search",
       query: "qué productos tienen para el almuerzo hoy",
     });
-    expect(r.mode).toBe("browse");
+    expect(r.mode).toBe("search");
     expect(r.degraded).toBe(true);
     expect(r.degradeReason).toBe("too_long");
+    expect(r.queryForSql.split(/\s+/).length).toBeLessThanOrEqual(5);
   });
 
-  it("search degrada a browse si solo gramática", () => {
+  it("search sin términos útiles no se convierte en browse", () => {
     const r = resolveCommerceProductSearch({ mode: "search", query: "de la el" });
-    expect(r.mode).toBe("browse");
+    expect(r.mode).toBe("search");
     expect(r.degraded).toBe(true);
     expect(r.degradeReason).toBe("no_tokens");
   });
 
-  it("sin mode válido degrada con invalid_mode", () => {
+  it("sin mode válido no se convierte en browse", () => {
     const r = resolveCommerceProductSearch({ query: "costillas" });
     expect(r).toMatchObject({
-      mode: "browse",
+      mode: "search",
       degraded: true,
       degradeReason: "invalid_mode",
     });

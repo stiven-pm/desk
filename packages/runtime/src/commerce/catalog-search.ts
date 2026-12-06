@@ -107,7 +107,7 @@ function degradedBrowse(
   reason: CommerceSearchDegradeReason,
 ): CommerceProductSearchResolution {
   return {
-    mode: "browse",
+    mode: "search",
     queryForSql: "",
     degraded: true,
     degradeReason: reason,
@@ -132,14 +132,17 @@ export function resolveCommerceProductSearch(args: {
     if (!queryRaw.trim()) {
       return degradedBrowse("no_tokens");
     }
-    if (wordCount(queryRaw) > MAX_SEARCH_QUERY_WORDS) {
-      return degradedBrowse("too_long");
-    }
     const terms = visitorCatalogSearchTerms(queryRaw);
     if (!terms) {
       return degradedBrowse("no_tokens");
     }
-    return { mode: "search", queryForSql: terms };
+    return {
+      mode: "search",
+      queryForSql: terms.split(/\s+/).slice(0, MAX_SEARCH_QUERY_WORDS).join(" "),
+      ...(wordCount(queryRaw) > MAX_SEARCH_QUERY_WORDS
+        ? { degraded: true, degradeReason: "too_long" as const }
+        : {}),
+    };
   }
 
   return degradedBrowse("invalid_mode");
