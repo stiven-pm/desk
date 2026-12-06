@@ -1,6 +1,7 @@
 import { parseAssistantUi } from "@chatbot/chat-ui/parse";
 import type { ChoiceItem, ProductItem } from "@chatbot/chat-ui/types";
 import { deskCmdMenuPage } from "@chatbot/domain";
+import { waChoiceReplyId } from "./wa-choice-reply-cache";
 
 export type WaOutboundStep =
   | { kind: "text"; body: string }
@@ -14,6 +15,7 @@ export type WaOutboundStep =
 function mapChoices(
   body: string,
   items: ChoiceItem[],
+  replyNonce?: string,
 ): WaOutboundStep | null {
   const clean = items.filter((i) => i.label?.trim());
   if (!clean.length) return null;
@@ -30,7 +32,7 @@ function mapChoices(
           buttons: clean.map((it, idx) => ({
             type: "reply",
             reply: {
-              id: `d${idx}`,
+              id: waChoiceReplyId(idx, replyNonce),
               title: it.label.trim().slice(0, 20),
             },
           })),
@@ -40,7 +42,7 @@ function mapChoices(
   }
 
   const rows = clean.slice(0, 10).map((it, idx) => ({
-    id: `d${idx}`,
+    id: waChoiceReplyId(idx, replyNonce),
     title: it.label.trim().slice(0, 24),
     description: it.message?.trim().slice(0, 72) || it.label.trim().slice(0, 72),
   }));
@@ -64,13 +66,14 @@ function mapProductList(
   items: ProductItem[],
   buttonLabel: string,
   nextPageOffset?: number,
+  replyNonce?: string,
 ): WaOutboundStep | null {
   const clean = items.filter((item) => item.title?.trim());
   if (!clean.length) return null;
   const prose = body.trim().slice(0, 1024) || "Elige un producto:";
   const pageItems = clean.slice(0, nextPageOffset != null ? 9 : 10);
   const rows = pageItems.map((item, index) => ({
-    id: `d${index}`,
+    id: waChoiceReplyId(index, replyNonce),
     title: item.title.trim().slice(0, 24),
     description:
       [item.price, item.badge]
@@ -81,7 +84,7 @@ function mapProductList(
   }));
   if (nextPageOffset != null) {
     rows.push({
-      id: `d${rows.length}`,
+      id: waChoiceReplyId(rows.length, replyNonce),
       title: "Ver más productos",
       description: "Mostrar más opciones",
     });
@@ -179,7 +182,10 @@ export function extractChoiceMessagesForWa(assistantText: string): string[] {
   return [];
 }
 
-export function planWhatsAppOutbound(assistantText: string): WaOutboundStep[] {
+export function planWhatsAppOutbound(
+  assistantText: string,
+  replyNonce?: string,
+): WaOutboundStep[] {
   const { prose, blocks } = parseAssistantUi(assistantText);
   const cleanProse = cleanInternalUiResidual(prose);
   const steps: WaOutboundStep[] = [];
@@ -207,19 +213,21 @@ export function planWhatsAppOutbound(assistantText: string): WaOutboundStep[] {
       choicesStep = mapChoices(
         richSteps.length ? "Elige una opción:" : cleanProse,
         block.items,
+        replyNonce,
       );
     } else if (block.type === "products" && block.items?.length && !choicesStep) {
       const asChoices: ChoiceItem[] = block.items.slice(0, 10).map((p) => ({
         label: (p.title ?? "Producto").trim(),
         message: (p.prompt?.trim() || p.title?.trim() || "Menú").slice(0, 512),
       }));
-      choicesStep = mapChoices(prose || "Elige:", asChoices);
+      choicesStep = mapChoices(prose || "Elige:", asChoices, replyNonce);
     } else if (block.type === "product_catalog" && block.items?.length && !choicesStep) {
       choicesStep = mapProductList(
         cleanProse,
         block.items,
         block.buttonLabel?.trim() || "Menú",
         block.nextPageOffset,
+        replyNonce,
       );
     } else if (
       (block.type === "products" || block.type === "product_catalog") &&

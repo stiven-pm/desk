@@ -1,6 +1,6 @@
 import type { Env } from "../../types";
 
-const DEFAULT_DEBOUNCE_MS = 4000;
+const DEFAULT_DEBOUNCE_MS = 8000;
 
 type DebounceState = {
   v: string;
@@ -19,7 +19,7 @@ export type DebouncedVisitorInput =
 function debounceMs(env: Env): number {
   const raw = (env.WHATSAPP_DEBOUNCE_MS ?? "").trim();
   const n = Number(raw);
-  if (Number.isFinite(n) && n >= 0) return Math.min(8000, Math.max(0, n));
+  if (Number.isFinite(n) && n >= 0) return Math.min(10000, Math.max(0, n));
   return DEFAULT_DEBOUNCE_MS;
 }
 

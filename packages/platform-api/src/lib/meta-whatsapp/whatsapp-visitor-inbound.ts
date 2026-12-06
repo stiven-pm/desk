@@ -195,11 +195,14 @@ export async function processVisitorWhatsAppMessage(args: {
   }
 
   const choiceMessages = extractChoiceMessagesForWa(assistantText);
+  const choiceNonce = choiceMessages.length
+    ? crypto.randomUUID().replace(/-/g, "").slice(0, 8)
+    : undefined;
   if (choiceMessages.length) {
-    await storeWaChoiceMessages(env, bot.orgId, from, choiceMessages);
+    await storeWaChoiceMessages(env, bot.orgId, from, choiceMessages, choiceNonce);
   }
 
-  const steps = planWhatsAppOutbound(assistantText);
+  const steps = planWhatsAppOutbound(assistantText, choiceNonce);
   let outboundCount = 0;
 
   for (const step of steps) {
