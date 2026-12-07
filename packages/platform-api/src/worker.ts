@@ -8,6 +8,8 @@ import { closeIdleAutomatedConversations, warnIdleWhatsAppConversations } from "
 import { proxyPublicConversationWebSocket } from "./lib/public-websocket";
 import { processEnterpriseShellQueue } from "./lib/enterprise-shell-worker";
 import { syncBuiltinIntegrationTemplates } from "./lib/builtin-integrations";
+import { processMetaWhatsAppWebhook } from "./lib/meta-whatsapp/whatsapp-inbound-processor";
+import { recordOpsSignal } from "@chatbot/runtime/ops-telemetry";
 
 export { ConversationDO, DeskCodemodeHost };
 
@@ -48,15 +50,32 @@ export default {
   },
 
   async queue(
-    batch: MessageBatch<IngestQueueMessage>,
+    batch: MessageBatch<IngestQueueMessage | { kind: "meta_whatsapp_webhook"; raw: string }>,
     env: Env,
   ): Promise<void> {
     for (const msg of batch.messages) {
       try {
-        await processIngestJob(env, msg.body);
+        if (batch.queue.includes("wa-inbound")) {
+          const body = msg.body as { kind?: string; raw?: string };
+          if (body.kind !== "meta_whatsapp_webhook" || !body.raw) {
+            throw new Error("invalid_wa_webhook_queue_message");
+          }
+          await processMetaWhatsAppWebhook(env, body.raw);
+        } else {
+          await processIngestJob(env, msg.body as IngestQueueMessage);
+        }
         msg.ack();
       } catch (e) {
-        console.error("ingest_failed", e);
+        if (batch.queue.includes("wa-inbound")) {
+          await recordOpsSignal(env.DB, {
+            severity: "error",
+            category: "integration",
+            code: "wa_queue_processing_failed",
+            summary: "Falló un lote entrante de WhatsApp; se reintentará.",
+          });
+        } else {
+          console.error("ingest_failed", e);
+        }
         msg.retry();
       }
     }

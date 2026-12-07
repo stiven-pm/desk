@@ -16,6 +16,7 @@ import { resolveOrgByPaymentWebhookToken } from "../lib/commerce-webhook-token";
 import { applyCommercePaymentWebhook } from "../lib/commerce-payment-webhook-handler";
 import type { PaymentWebhookProvider } from "@chatbot/domain";
 import { processMetaWhatsAppWebhook } from "../lib/meta-whatsapp/whatsapp-inbound-processor";
+import { verifyMetaWhatsAppWebhookSignature } from "../lib/meta-whatsapp/verify-webhook-signature";
 
 type CreemWebhookPayload = {
   eventType?: string;
@@ -185,6 +186,21 @@ export function registerWebhookRoutes(app: Hono<AppEnv>): void {
 
   app.post("/webhooks/meta/whatsapp", async (c) => {
     const raw = await c.req.text();
+    const valid = await verifyMetaWhatsAppWebhookSignature(
+      raw,
+      c.req.header("x-hub-signature-256") ?? null,
+      c.env.META_APP_SECRET,
+    );
+    if (!valid) return apiError("invalid_signature", 401);
+
+    if (c.env.WA_INBOUND_QUEUE) {
+      await c.env.WA_INBOUND_QUEUE.send({
+        kind: "meta_whatsapp_webhook",
+        raw,
+      });
+      return json({ received: true, queued: true });
+    }
+
     const work = processMetaWhatsAppWebhook(c.env, raw);
     if (c.executionCtx) {
       c.executionCtx.waitUntil(work);

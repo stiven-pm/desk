@@ -31,6 +31,7 @@ export interface Env {
   TENANT_CACHE: KVNamespace;
   SOURCES: R2Bucket;
   INGEST_QUEUE: Queue;
+  WA_INBOUND_QUEUE?: Queue;
   VECTORIZE: VectorizeIndex;
   ANALYTICS: AnalyticsEngineDataset;
   CONVERSATION: DurableObjectNamespace<ConversationDO>;

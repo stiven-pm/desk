@@ -14,8 +14,11 @@ function normalizedVisitorText(text: string): string {
 
 export function isSimpleVisitorGreeting(text: string): boolean {
   const normalized = normalizedVisitorText(text);
-  return /^(hola|buenos dias|buenas tardes|buenas noches|buenas|buen dia|hey|hi|hello|que tal|como estas)$/.test(
-    normalized,
+  return (
+    /^(?:hola|hey|hi|hello|que tal|como estas)$/.test(normalized) ||
+    /^(?:(?:hola|hey|hi|hello)\s+)?(?:buenos? dias|buen dia|buenas?(?: tardes| noches)?)(?:\s+(?:hola|hey|hi))?$/.test(
+      normalized,
+    )
   );
 }
 
