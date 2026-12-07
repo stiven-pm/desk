@@ -412,6 +412,41 @@ function resolveToolsForTurn(allTools: AgentTool[]): AgentTool[] {
   return allTools;
 }
 
+function visitorExplicitlyAuthorizedCartAdd(
+  userMessage: string,
+  history: AgentChatTurn[] | undefined,
+): boolean {
+  const current = userMessage.trim().toLocaleLowerCase("es");
+  // A media question or caption must never be treated as consent to buy.
+  if (/\[(?:imagen|audio)\]/i.test(current)) return false;
+
+  const directAdd =
+    /^(?:por favor\s+)?(?:agrega(?:me|lo|la|los|las)?|añade(?:me|lo|la|los|las)?|adiciona|mete|pon(?:me|lo|la|los|las)?)\b/.test(current) ||
+    /\b(quiero|quisiera|voy)\s+(?:comprar|pedir|llevar)\b|\bme llevo\b|\bdame\b/.test(current);
+  if (directAdd) return true;
+
+  // Short confirmations are valid only when the immediately preceding
+  // assistant turn explicitly offered to add an item to the cart.
+  const affirmative = /^(sí|si|dale|ok|okay|listo|de una|claro|por favor|hágale|hagale)[.!\s🙏👍😊]*$/i.test(current);
+  if (!affirmative || current.length > 32) return false;
+  const priorAssistant = [...(history ?? [])]
+    .reverse()
+    .find((turn) => turn.role === "assistant")?.content ?? "";
+  return /\b(agregar|agregarlos|agregarlas|añadir|añadirlos|añadirlas|sumar)\b[\s\S]{0,100}\b(carrito|pedido)\b|\b(carrito|pedido)\b[\s\S]{0,100}\b(agregar|añadir|sumar)\b/i.test(priorAssistant);
+}
+
+function guardedCartAddOutput(
+  userMessage: string,
+  history: AgentChatTurn[] | undefined,
+): string | null {
+  if (visitorExplicitlyAuthorizedCartAdd(userMessage, history)) return null;
+  return JSON.stringify({
+    ok: false,
+    code: "visitor_confirmation_required",
+    hint: "No se agregó el producto. Responde la solicitud actual del visitante y pregunta si quiere agregarlo; espera una confirmación explícita en un turno posterior.",
+  });
+}
+
 const MAX_HTTP_TOOL_CALLS_PER_TURN = 12;
 
 export type AgentChatTurn = { role: "user" | "assistant"; content: string };
@@ -987,19 +1022,27 @@ export async function runAgentWithTools(
         });
         let output: string;
         try {
-          output = await executeCommerceTool(
-            params.commerceService,
-            leaked.name,
-            leaked.args,
-          );
+          output = leaked.name === "commerce_cart_add"
+            ? guardedCartAddOutput(params.user, params.chatHistory) ??
+              await executeCommerceTool(
+                params.commerceService,
+                leaked.name,
+                leaked.args,
+              )
+            : await executeCommerceTool(
+                params.commerceService,
+                leaked.name,
+                leaked.args,
+              );
           if (leaked.name === "commerce_search_products") {
             commerceSearchUsedThisTurn = true;
             lastCommerceSearch = parseCommerceSearchProducts(output);
           }
           if (
-            leaked.name === "commerce_cart_add" ||
-            leaked.name === "commerce_cart_update" ||
-            leaked.name === "commerce_cart_remove"
+            (leaked.name !== "commerce_cart_add" || output.includes('"ok":true')) &&
+            (leaked.name === "commerce_cart_add" ||
+              leaked.name === "commerce_cart_update" ||
+              leaked.name === "commerce_cart_remove")
           ) {
             commerceCartMutatedThisTurn = true;
           }
@@ -1182,19 +1225,27 @@ export async function runAgentWithTools(
             isCommerceToolName(call.name) &&
             params.commerceService
           ) {
-            output = await executeCommerceTool(
-              params.commerceService,
-              call.name,
-              args,
-            );
+            output = call.name === "commerce_cart_add"
+              ? guardedCartAddOutput(params.user, params.chatHistory) ??
+                await executeCommerceTool(
+                  params.commerceService,
+                  call.name,
+                  args,
+                )
+              : await executeCommerceTool(
+                  params.commerceService,
+                  call.name,
+                  args,
+                );
             if (call.name === "commerce_search_products") {
               commerceSearchUsedThisTurn = true;
               lastCommerceSearch = parseCommerceSearchProducts(output);
             }
             if (
-              call.name === "commerce_cart_add" ||
-              call.name === "commerce_cart_update" ||
-              call.name === "commerce_cart_remove"
+              (call.name !== "commerce_cart_add" || output.includes('"ok":true')) &&
+              (call.name === "commerce_cart_add" ||
+                call.name === "commerce_cart_update" ||
+                call.name === "commerce_cart_remove")
             ) {
               commerceCartMutatedThisTurn = true;
             }
