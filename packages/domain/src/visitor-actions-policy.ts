@@ -118,22 +118,6 @@ export function resolveVisitorActions(
       }
       break;
     case "faq":
-      if (cartLineCount > 0) {
-        pushChoice(
-          items,
-          seen,
-          deskCommandDisplayLabel({ kind: "cart" }),
-          DESK_CMD_CART,
-        );
-        if (hasPublishedCatalog) {
-          pushChoice(
-            items,
-            seen,
-            deskCommandDisplayLabel({ kind: "menu" }),
-            DESK_CMD_MENU,
-          );
-        }
-      }
       break;
     case "service":
       if (cartLineCount > 0) {
@@ -221,12 +205,6 @@ export function resolveVisitorActions(
           seen,
           deskCommandDisplayLabel({ kind: "pay" }),
           DESK_CMD_PAY,
-        );
-        pushChoice(
-          items,
-          seen,
-          deskCommandDisplayLabel({ kind: "cart" }),
-          DESK_CMD_CART,
         );
         pushChoice(items, seen, deskCommandDisplayLabel({ kind: "menu" }), DESK_CMD_MENU);
       }

@@ -143,6 +143,21 @@ function normalizeProductQuery(text: string): string {
     .trim();
 }
 
+function cartRemovalTarget(text: string): string | null {
+  const match = text.trim().match(
+    /^(?:por favor\s+)?(?:quita|quitar|elimina|eliminar|borra|borrar|saca|sacar|remueve|remover)\s+(?:(?:el|la|los|las|un|una)\s+)?(.+?)(?:\s+del carrito)?[.!?]*$/i,
+  );
+  const target = match?.[1]?.trim();
+  if (!target || /^(?:algo|un producto|una cosa|eso|esto)$/i.test(target)) {
+    return match ? "" : null;
+  }
+  return target;
+}
+
+function normalizedCartName(value: string): string {
+  return normalizeVisitorChoice(value).replace(/\b(unidades?|porciones?)\b/g, "").trim();
+}
+
 async function nextBuyerField(
   svc: CommerceService,
   buyer: CommerceBuyer | null,
@@ -556,6 +571,42 @@ export async function tryNativeCommerceTurn(args: {
 
   const clearUx = () => setMeta(META_COMMERCE_UX, "");
   const ux = parseUx(getMeta(META_COMMERCE_UX));
+
+  const removalTarget = cartRemovalTarget(trimmed);
+  if (removalTarget !== null) {
+    clearUx();
+    const cart = svc.getCart();
+    if (!removalTarget) {
+      return nativeTurn(
+        `¿Qué producto quieres quitar? En tu carrito hay: ${cart.lines.map((line) => line.name).join(", ") || "ningún producto"}.`,
+        "cart_view",
+      );
+    }
+    const normalizedTarget = normalizedCartName(removalTarget);
+    const matches = cart.lines.filter((line) => {
+      const name = normalizedCartName(line.name);
+      return name === normalizedTarget ||
+        name.includes(normalizedTarget) ||
+        normalizedTarget.includes(name);
+    });
+    if (matches.length !== 1) {
+      return nativeTurn(
+        matches.length > 1
+          ? `¿Cuál quieres quitar: ${matches.map((line) => line.name).join(" o ")}?${cart.lines.length ? `\n${appendCartDeskUiFence(NATIVE_COMMERCE_LEAD.cartShow, cart)}` : ""}`
+          : cart.lines.length
+            ? `No encontré “${removalTarget}” en tu carrito.\n${appendCartDeskUiFence(NATIVE_COMMERCE_LEAD.cartShow, cart)}`
+            : `No encontré “${removalTarget}” en tu carrito; está vacío.`,
+        "cart_view",
+      );
+    }
+    const updated = await svc.cartUpdate(matches[0]!.productId, 0);
+    return nativeTurn(
+      updated.lines.length
+        ? appendCartDeskUiFence(NATIVE_COMMERCE_LEAD.cartUpdated, updated)
+        : NATIVE_COMMERCE_LEAD.cartEmptied,
+      "cart_updated",
+    );
+  }
 
   const payArgs = {
     svc,
