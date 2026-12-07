@@ -52,16 +52,18 @@ if ! printf '%s' "$d1_list_out" | python3 -c "import json,sys; raw=sys.stdin.rea
 fi
 
 if [[ "$TARGET" == "test" ]]; then
-  WA_QUEUE_NAME="desk-wa-inbound-test"
+  WA_QUEUE_NAMES=("desk-wa-inbound-test" "desk-wa-flush-test")
 else
-  WA_QUEUE_NAME="desk-wa-inbound"
+  WA_QUEUE_NAMES=("desk-wa-inbound" "desk-wa-flush")
 fi
-if ! env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN \
-  npx wrangler queues info "$WA_QUEUE_NAME" >/dev/null 2>&1; then
-  echo "Creating Cloudflare Queue: $WA_QUEUE_NAME"
-  env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN \
-    npx wrangler queues create "$WA_QUEUE_NAME" --message-retention-period-secs 86400
-fi
+for WA_QUEUE_NAME in "${WA_QUEUE_NAMES[@]}"; do
+  if ! env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN \
+    npx wrangler queues info "$WA_QUEUE_NAME" >/dev/null 2>&1; then
+    echo "Creating Cloudflare Queue: $WA_QUEUE_NAME"
+    env -u CF_API_TOKEN -u CLOUDFLARE_API_TOKEN \
+      npx wrangler queues create "$WA_QUEUE_NAME" --message-retention-period-secs 86400
+  fi
+done
 
 kv_fail=0
 for title in "${KV_TITLES[@]}"; do

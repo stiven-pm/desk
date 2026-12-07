@@ -110,6 +110,16 @@ max_batch_size = 1
 max_batch_timeout = 1
 max_retries = 5
 
+[[queues.producers]]
+binding = "WA_FLUSH_QUEUE"
+queue = "desk-wa-flush"
+
+[[queues.consumers]]
+queue = "desk-wa-flush"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 5
+
 [[vectorize]]
 binding = "VECTORIZE"
 index_name = "desk-rag"
@@ -248,6 +258,16 @@ queue = "desk-wa-inbound-test"
 
 [[env.test.queues.consumers]]
 queue = "desk-wa-inbound-test"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 5
+
+[[env.test.queues.producers]]
+binding = "WA_FLUSH_QUEUE"
+queue = "desk-wa-flush-test"
+
+[[env.test.queues.consumers]]
+queue = "desk-wa-flush-test"
 max_batch_size = 1
 max_batch_timeout = 1
 max_retries = 5

@@ -8,7 +8,11 @@ import { closeIdleAutomatedConversations, warnIdleWhatsAppConversations } from "
 import { proxyPublicConversationWebSocket } from "./lib/public-websocket";
 import { processEnterpriseShellQueue } from "./lib/enterprise-shell-worker";
 import { syncBuiltinIntegrationTemplates } from "./lib/builtin-integrations";
-import { processMetaWhatsAppWebhook } from "./lib/meta-whatsapp/whatsapp-inbound-processor";
+import {
+  flushQueuedVisitorMessage,
+  processMetaWhatsAppWebhook,
+} from "./lib/meta-whatsapp/whatsapp-inbound-processor";
+import type { DebouncedVisitorState } from "./lib/meta-whatsapp/wa-visitor-debounce";
 import { recordOpsSignal } from "@chatbot/runtime/ops-telemetry";
 
 export { ConversationDO, DeskCodemodeHost };
@@ -55,18 +59,27 @@ export default {
   ): Promise<void> {
     for (const msg of batch.messages) {
       try {
-        if (batch.queue.includes("wa-inbound")) {
-          const body = msg.body as { kind?: string; raw?: string };
-          if (body.kind !== "meta_whatsapp_webhook" || !body.raw) {
+        const isWhatsAppInboundQueue = batch.queue.includes("wa-inbound");
+        const isWhatsAppFlushQueue = batch.queue.includes("wa-flush");
+        if (isWhatsAppInboundQueue || isWhatsAppFlushQueue) {
+          const body = msg.body as {
+            kind?: string;
+            raw?: string;
+            state?: DebouncedVisitorState;
+          };
+          if (body.kind === "meta_whatsapp_webhook" && body.raw) {
+            await processMetaWhatsAppWebhook(env, body.raw, { queueStaging: true });
+          } else if (body.kind === "wa_debounce_flush" && body.state) {
+            await flushQueuedVisitorMessage(env, body.state);
+          } else {
             throw new Error("invalid_wa_webhook_queue_message");
           }
-          await processMetaWhatsAppWebhook(env, body.raw);
         } else {
           await processIngestJob(env, msg.body as IngestQueueMessage);
         }
         msg.ack();
       } catch (e) {
-        if (batch.queue.includes("wa-inbound")) {
+        if (batch.queue.includes("wa-inbound") || batch.queue.includes("wa-flush")) {
           await recordOpsSignal(env.DB, {
             severity: "error",
             category: "integration",

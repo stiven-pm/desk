@@ -32,6 +32,7 @@ export interface Env {
   SOURCES: R2Bucket;
   INGEST_QUEUE: Queue;
   WA_INBOUND_QUEUE?: Queue;
+  WA_FLUSH_QUEUE?: Queue;
   VECTORIZE: VectorizeIndex;
   ANALYTICS: AnalyticsEngineDataset;
   CONVERSATION: DurableObjectNamespace<ConversationDO>;

@@ -6,6 +6,13 @@ export type DebouncedVisitorInput =
   | { text: string; messageId?: string }
   | { media: { type: string; message: unknown }; messageId?: string };
 
+export type DebouncedVisitorState = {
+  orgId: string;
+  botId: string;
+  phoneNumberId: string;
+  from: string;
+};
+
 type DebouncedRow = {
   id: number;
   input_json: string;
@@ -21,6 +28,65 @@ function debounceMs(env: Env): number {
 
 export function whatsAppDebounceEnabled(env: Env): boolean {
   return debounceMs(env) > 0;
+}
+
+export function whatsAppDebounceDelayMs(env: Env): number {
+  return debounceMs(env);
+}
+
+/** Store a webhook's messages quickly; the queue consumer can then ack it. */
+export async function stageDebouncedVisitorMessage(
+  env: Env,
+  state: DebouncedVisitorState & { inputs: DebouncedVisitorInput[] },
+): Promise<void> {
+  const receivedAt = Date.now();
+  const from = state.from.replace(/\D/g, "");
+  for (const input of state.inputs) {
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO wa_visitor_debounce_inputs
+        (org_id, sender, message_id, received_at, input_json)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        state.orgId,
+        from,
+        input.messageId ?? crypto.randomUUID(),
+        receivedAt,
+        JSON.stringify(input),
+      )
+      .run();
+  }
+}
+
+/** Atomically claim a quiet sender's staged messages. */
+export async function flushDebouncedVisitorMessage(
+  env: Env,
+  state: DebouncedVisitorState,
+): Promise<DebouncedVisitorInput[]> {
+  const from = state.from.replace(/\D/g, "");
+  const cutoff = Date.now() - debounceMs(env);
+  const result = await env.DB.prepare(
+    `DELETE FROM wa_visitor_debounce_inputs
+     WHERE org_id = ? AND sender = ?
+       AND NOT EXISTS (
+         SELECT 1 FROM wa_visitor_debounce_inputs AS newer
+         WHERE newer.org_id = ? AND newer.sender = ?
+           AND newer.received_at > ?
+       )
+     RETURNING id, input_json, message_id`,
+  )
+    .bind(state.orgId, from, state.orgId, from, cutoff)
+    .all<DebouncedRow>();
+
+  return (result.results ?? [])
+    .sort((a, b) => a.id - b.id)
+    .flatMap((row) => {
+      try {
+        return [JSON.parse(row.input_json) as DebouncedVisitorInput];
+      } catch {
+        return [];
+      }
+    });
 }
 
 /** D1 serializes inserts and the conditional DELETE, so concurrent Meta webhooks

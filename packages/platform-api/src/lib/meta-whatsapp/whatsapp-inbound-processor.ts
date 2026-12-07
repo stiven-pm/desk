@@ -15,7 +15,11 @@ import {
 import { enrichInboundMediaText } from "./wa-media-inbound";
 import {
   enqueueDebouncedVisitorMessage,
+  flushDebouncedVisitorMessage,
+  stageDebouncedVisitorMessage,
+  whatsAppDebounceDelayMs,
   whatsAppDebounceEnabled,
+  type DebouncedVisitorState,
   type DebouncedVisitorInput,
 } from "./wa-visitor-debounce";
 import { resolveWaChoiceMessage } from "./wa-choice-reply-cache";
@@ -54,6 +58,7 @@ const SKIP_MESSAGE_TYPES = new Set([
 export async function processMetaWhatsAppWebhook(
   env: Env,
   raw: string,
+  options: { queueStaging?: boolean } = {},
 ): Promise<{ processed: number; skipped: number }> {
   let body: {
     object?: string;
@@ -99,7 +104,7 @@ export async function processMetaWhatsAppWebhook(
         : (change.value?.messages ?? []);
       const deferredVisitorEnqueues = new Map<
         string,
-        { inputs: DebouncedVisitorInput[]; enqueue: () => Promise<void> }
+        { inputs: DebouncedVisitorInput[]; enqueue: () => Promise<void>; state: DebouncedVisitorState }
       >();
 
       for (const msg of batch) {
@@ -110,16 +115,18 @@ export async function processMetaWhatsAppWebhook(
         }
 
         const messageId = msg.id?.trim();
+        let duplicateMessage = false;
         if (messageId) {
           const dedup = await env.DB.prepare(
             `INSERT OR IGNORE INTO wa_inbound_dedup (message_id) VALUES (?)`,
           )
             .bind(messageId)
             .run();
-          if ((dedup.meta?.changes ?? 0) === 0) {
+          if ((dedup.meta?.changes ?? 0) === 0 && !options.queueStaging) {
             skipped += 1;
             continue;
           }
+          duplicateMessage = (dedup.meta?.changes ?? 0) === 0;
         }
 
         const orgRef = await getOrgByPhoneNumberId(env, phoneNumberId);
@@ -165,6 +172,10 @@ export async function processMetaWhatsAppWebhook(
         }
 
         if (operator) {
+          if (duplicateMessage) {
+            skipped += 1;
+            continue;
+          }
           const text = await resolveVisitorInputText(env, account, msg, bot.orgId, from, phoneNumberId, messageId);
           if (!text) {
             skipped += 1;
@@ -281,13 +292,21 @@ export async function processMetaWhatsAppWebhook(
                 },
               );
             };
-            deferred = { inputs, enqueue };
+            deferred = {
+              inputs,
+              enqueue,
+              state: { orgId: bot.orgId, botId: bot.botId, phoneNumberId, from },
+            };
             deferredVisitorEnqueues.set(debounceGroupKey, deferred);
           } else {
             deferred.inputs.push(input);
           }
           processed += 1;
         } else {
+          if (duplicateMessage) {
+            skipped += 1;
+            continue;
+          }
           const text = await resolveVisitorInputText(env, account, msg, bot.orgId, from, phoneNumberId, messageId);
           if (!text) {
             skipped += 1;
@@ -307,12 +326,81 @@ export async function processMetaWhatsAppWebhook(
         }
       }
       await Promise.all(
-        [...deferredVisitorEnqueues.values()].map((deferred) => deferred.enqueue()),
+        [...deferredVisitorEnqueues.values()].map(async (deferred) => {
+          if (!options.queueStaging) return deferred.enqueue();
+          // Queue work only persists the inbound batch. A delayed queue message
+          // flushes it after the sender's quiet window, without holding this
+          // webhook consumer open while waiting or calling the model.
+          await stageDebouncedVisitorMessage(env, {
+            ...deferred.state,
+            inputs: deferred.inputs,
+          });
+          const delaySeconds = Math.ceil((whatsAppDebounceDelayMs(env) + 1000) / 1000);
+          await (env.WA_FLUSH_QUEUE ?? env.WA_INBOUND_QUEUE)?.send(
+            { kind: "wa_debounce_flush", state: deferred.state },
+            { delaySeconds },
+          );
+        }),
       );
     }
   }
 
   return { processed, skipped };
+}
+
+/** Process a delayed queue wake-up after the sender's debounce window. */
+export async function flushQueuedVisitorMessage(
+  env: Env,
+  state: DebouncedVisitorState,
+): Promise<void> {
+  const inputs = await flushDebouncedVisitorMessage(env, state);
+  if (!inputs.length) return;
+
+  const bot = await getBotConfig(env, state.botId);
+  const account = await getOrgWhatsAppAccount(env, state.orgId);
+  if (!bot || !account || account.status !== "connected") return;
+
+  const resolved = await Promise.all(inputs.map(async (item) => {
+    if ("text" in item) return item.text;
+    const mediaMessage = item.media.message as WaInboundMessage;
+    return await enrichInboundMediaText(env, account, item.media.type, mediaMessage, {
+      orgId: state.orgId,
+      phoneNumberId: state.phoneNumberId,
+      waMessageId: item.messageId,
+    });
+  }));
+  const text = resolved.filter((part): part is string => Boolean(part?.trim())).join("\n").trim();
+  if (!text) return;
+
+  const messageId = [...inputs].reverse().find((item) => item.messageId)?.messageId;
+  try {
+    await processVisitorWhatsAppMessage({
+      env,
+      account,
+      bot,
+      phoneNumberId: state.phoneNumberId,
+      from: state.from,
+      messageId,
+      text,
+    });
+  } catch {
+    await recordOpsSignal(env.DB, {
+      severity: "error",
+      category: "integration",
+      code: "wa_visitor_turn_failed",
+      orgId: state.orgId,
+      botId: state.botId,
+      summary: "Falló el procesamiento de un turno entrante de WhatsApp.",
+    }).catch(() => undefined);
+    await sendVisitorFallbackReply(
+      env,
+      account,
+      bot,
+      state.phoneNumberId,
+      state.from,
+      "Tuve un problema técnico al responder. Intenta de nuevo en un momento.",
+    ).catch(() => undefined);
+  }
 }
 
 async function resolveInboundText(
