@@ -125,6 +125,14 @@ export function resolveVisitorActions(
           deskCommandDisplayLabel({ kind: "cart" }),
           DESK_CMD_CART,
         );
+        if (hasPublishedCatalog) {
+          pushChoice(
+            items,
+            seen,
+            deskCommandDisplayLabel({ kind: "menu" }),
+            DESK_CMD_MENU,
+          );
+        }
       }
       break;
     case "service":

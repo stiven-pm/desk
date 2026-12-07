@@ -653,6 +653,19 @@ CREATE TABLE wa_inbound_dedup (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE wa_visitor_debounce_inputs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  org_id TEXT NOT NULL,
+  sender TEXT NOT NULL,
+  message_id TEXT NOT NULL,
+  received_at INTEGER NOT NULL,
+  input_json TEXT NOT NULL,
+  UNIQUE (org_id, message_id)
+);
+
+CREATE INDEX idx_wa_visitor_debounce_sender
+  ON wa_visitor_debounce_inputs (org_id, sender, received_at);
+
 CREATE TABLE wallet_ledger (
   id TEXT PRIMARY KEY,
   org_id TEXT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
