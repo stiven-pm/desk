@@ -1,6 +1,7 @@
 import type { Env } from "../types";
 import { decryptSecret } from "./crypto";
 import { recordOpsSignal } from "@chatbot/runtime/ops-telemetry";
+import { finishInvoiceDocumentUse, getProviderAvailableDocuments, reserveInvoiceDocument } from "./invoice-documents";
 
 type OrderLine = {
   productId: string;
@@ -27,6 +28,8 @@ type InvoiceSettings = {
   environment: "test" | "production";
   test_api_key_enc: string | null;
   production_api_key_enc: string | null;
+  test_metadata_json: string | null;
+  production_metadata_json: string | null;
 };
 
 const JCFlowInvoiceResponse = (value: unknown) => value as {
@@ -120,7 +123,8 @@ export async function issueJcflowInvoiceForPaidOrder(
     .bind(orgId).first<{ plan_slug: string }>();
   if (org?.plan_slug !== "growth" && org?.plan_slug !== "business") return;
   const settings = await env.DB.prepare(
-    `SELECT enabled, environment, test_api_key_enc, production_api_key_enc FROM org_jcflow_settings WHERE org_id = ?`,
+    `SELECT enabled, environment, test_api_key_enc, production_api_key_enc,
+            test_metadata_json, production_metadata_json FROM org_jcflow_settings WHERE org_id = ?`,
   ).bind(orgId).first<InvoiceSettings>();
   if (settings?.enabled !== 1) return;
   const storedKey = settings.environment === "test" ? settings.test_api_key_enc : settings.production_api_key_enc;
@@ -199,7 +203,17 @@ export async function issueJcflowInvoiceForPaidOrder(
     if (claimed.meta.changes === 0) return;
   }
 
+  let reserved = false;
   try {
+    const metadataJson = settings.environment === "test" ? settings.test_metadata_json : settings.production_metadata_json;
+    const metadata = parseJson<{ companyId?: string }>(metadataJson);
+    if (!metadata?.companyId) throw new Error("invoice_company_unavailable");
+    const providerAvailable = await getProviderAvailableDocuments(apiKey, metadata.companyId);
+    if (providerAvailable == null) throw new Error("invoice_balance_unavailable");
+    if (providerAvailable < 1) throw new Error("invoice_provider_balance_empty");
+    reserved = await reserveInvoiceDocument(env, orgId, org.plan_slug, orderId);
+    if (!reserved) throw new Error("invoice_plan_balance_empty");
+
     const response = await fetch("https://api.jcflow.com.co/v1/api/facturacion", {
       method: "POST",
       headers: {
@@ -230,8 +244,14 @@ export async function issueJcflowInvoiceForPaidOrder(
       dianStatus: doc?.id_estado_documento == null ? result.estado ?? result.transmission?.statusDescription : String(doc.id_estado_documento),
       companyId: result.data?.id_empresa == null ? (doc?.id_empresa == null ? undefined : String(doc.id_empresa)) : String(result.data.id_empresa),
     });
-  } catch {
-    await saveState(env, orderId, { status: "failed", error: "jcflow_request_failed" });
+    await finishInvoiceDocumentUse(env, orderId, true);
+  } catch (error) {
+    if (reserved) await finishInvoiceDocumentUse(env, orderId, false);
+    const message = error instanceof Error ? error.message : "invoice_request_failed";
+    const safeCode = ["invoice_company_unavailable", "invoice_balance_unavailable", "invoice_provider_balance_empty", "invoice_plan_balance_empty"].includes(message)
+      ? message
+      : "invoice_request_failed";
+    await saveState(env, orderId, { status: "failed", error: safeCode });
     await recordOpsSignal(env.DB, {
       severity: "error",
       category: "commerce",

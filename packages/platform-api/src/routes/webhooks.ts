@@ -81,7 +81,7 @@ export function registerWebhookRoutes(app: Hono<AppEnv>): void {
     if (requestId) {
       const payment = await c.env.DB.prepare(
         `SELECT id, org_id, creem_checkout_id, plan_slug, status, reference,
-                payment_kind, wallet_pack
+                payment_kind, wallet_pack, invoice_pack
          FROM pending_payments WHERE reference = ?`,
       )
         .bind(requestId)

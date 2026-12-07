@@ -53,7 +53,7 @@ export const PLAN_MARKETING: PlanMarketing[] = [
       `Hasta ${PLAN_LIMITS.starter.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.starter.logRetentionDays} días`,
     ],
-    overageNote: "Facturación electrónica JCFlow disponible desde Growth.",
+    overageNote: "La facturación electrónica está disponible desde Growth.",
   },
   {
     slug: "growth",

@@ -44,6 +44,33 @@ export function walletPackFromCreemProductId(
   return null;
 }
 
+export const INVOICE_DOCUMENT_PACKS = {
+  "50": { documents: 50, priceUsd: 17 },
+  "200": { documents: 200, priceUsd: 43 },
+  "1000": { documents: 1000, priceUsd: 86 },
+  "5000": { documents: 5000, priceUsd: 216 },
+} as const;
+export type InvoiceDocumentPackId = keyof typeof INVOICE_DOCUMENT_PACKS;
+
+const INVOICE_DOCUMENT_PRODUCT_BY_PACK: Record<InvoiceDocumentPackId, (env: Env) => string | undefined> = {
+  "50": (e) => e.CREEM_PRODUCT_INVOICE_DOCS_50,
+  "200": (e) => e.CREEM_PRODUCT_INVOICE_DOCS_200,
+  "1000": (e) => e.CREEM_PRODUCT_INVOICE_DOCS_1000,
+  "5000": (e) => e.CREEM_PRODUCT_INVOICE_DOCS_5000,
+};
+
+export function resolveInvoiceDocumentProductId(env: Env, pack: InvoiceDocumentPackId): string | null {
+  const id = INVOICE_DOCUMENT_PRODUCT_BY_PACK[pack](env)?.trim();
+  return !id || id.startsWith("prod_REPLACE") ? null : id;
+}
+
+export function invoiceDocumentPackFromProductId(env: Env, productId: string): InvoiceDocumentPackId | null {
+  for (const pack of Object.keys(INVOICE_DOCUMENT_PACKS) as InvoiceDocumentPackId[]) {
+    if (resolveInvoiceDocumentProductId(env, pack) === productId.trim()) return pack;
+  }
+  return null;
+}
+
 export function checkoutReturnBaseUrl(env: Env): string {
   const raw = (env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
   try {
