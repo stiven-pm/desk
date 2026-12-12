@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ConfiguracionIaMessagingSection } from "@/components/configuracion/ia-messaging-section";
 import { IaProviderSettings } from "@/components/configuracion/ia-provider-settings";
-import { JcflowSettings } from "@/components/configuracion/jcflow-settings";
 import { ConfiguracionWebChatSection } from "@/components/configuracion/web-chat-section";
 import { WhatsAppConnectPanel } from "@/components/configuracion/whatsapp-connect-panel";
 import { api } from "@/lib/api";
@@ -51,7 +50,7 @@ function formatError(e: unknown): string {
 const whatsappConnectEnabled =
   process.env.NEXT_PUBLIC_WHATSAPP_CONNECT_ENABLED === "1";
 
-type ConfigTab = "cuenta" | "web" | "whatsapp" | "integraciones" | "ia" | "equipo" | "facturacion";
+type ConfigTab = "cuenta" | "web" | "whatsapp" | "integraciones" | "ia" | "equipo";
 
 function resolveConfigTab(raw: string | null): ConfigTab {
   if (raw === "whatsapp") {
@@ -59,7 +58,6 @@ function resolveConfigTab(raw: string | null): ConfigTab {
   }
   if (
     raw === "web" ||
-    raw === "facturacion" ||
     raw === "integraciones" ||
     raw === "ia" ||
     raw === "equipo"
@@ -126,9 +124,6 @@ export default function ConfiguracionPage() {
       router.replace("/dashboard/configuracion");
     }
     if (tab === "web" && !canOpenAccountSettings(member)) {
-      router.replace("/dashboard/configuracion");
-    }
-    if (tab === "facturacion" && !canOpenAccountSettings(member)) {
       router.replace("/dashboard/configuracion");
     }
     if (
@@ -284,12 +279,6 @@ export default function ConfiguracionPage() {
             >
               Web
             </Link>
-            <Link
-              href="/dashboard/configuracion?tab=facturacion"
-              className={["px-3 py-2 text-sm font-medium -mb-px border-b-2", tab === "facturacion" ? "dashboard-tab-active" : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"].join(" ")}
-            >
-              Facturación
-            </Link>
             {whatsappConnectEnabled ? (
               <Link
                 href="/dashboard/configuracion?tab=whatsapp"
@@ -366,7 +355,6 @@ export default function ConfiguracionPage() {
       ) : null}
 
       {tab === "integraciones" ? <ConfiguracionIntegracionesSection /> : null}
-      {tab === "facturacion" ? <div className="mt-8"><JcflowSettings /></div> : null}
 
       {tab === "ia" ? (
         <div className="mt-8 space-y-4">

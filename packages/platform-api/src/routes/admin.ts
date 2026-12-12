@@ -22,13 +22,8 @@ import { countOrgSeatUsage } from "../lib/org-seats";
 import {
   checkoutSuccessUrl,
   createCreemCheckout,
-  INVOICE_DOCUMENT_PACKS,
-  resolveInvoiceDocumentProductId,
   resolveCreemProductId,
-  type InvoiceDocumentPackId,
 } from "../lib/creem";
-import { decryptSecret } from "../lib/crypto";
-import { getInvoiceDocumentBalance, getProviderAvailableDocuments } from "../lib/invoice-documents";
 import {
   syncPaidCheckoutToPending,
   type PendingPaymentRow,
@@ -506,75 +501,6 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
     });
   });
 
-  app.get("/v1/admin/billing/invoice-documents", async (c) => {
-    const auth = await requireUser(c.req.raw, c.env);
-    if ("response" in auth) return auth.response;
-    const org = await c.env.DB.prepare("SELECT plan_slug FROM orgs WHERE id = ?")
-      .bind(auth.user.orgId).first<{ plan_slug: string }>();
-    const plan = planFromSlug(org?.plan_slug ?? "starter");
-    const settings = await c.env.DB.prepare(
-      `SELECT enabled, environment, test_api_key_enc, production_api_key_enc,
-              test_metadata_json, production_metadata_json
-       FROM org_jcflow_settings WHERE org_id=?`,
-    ).bind(auth.user.orgId).first<{
-      enabled: number; environment: "test" | "production"; test_api_key_enc: string | null;
-      production_api_key_enc: string | null; test_metadata_json: string | null; production_metadata_json: string | null;
-    }>();
-    let providerAvailable: number | null = null;
-    if (settings?.enabled && c.env.ENCRYPTION_KEY) {
-      const encrypted = settings.environment === "test" ? settings.test_api_key_enc : settings.production_api_key_enc;
-      const metadataJson = settings.environment === "test" ? settings.test_metadata_json : settings.production_metadata_json;
-      try {
-        const metadata = metadataJson ? JSON.parse(metadataJson) as { companyId?: string } : null;
-        const key = encrypted ? await decryptSecret(encrypted, c.env.ENCRYPTION_KEY) : null;
-        if (key && metadata?.companyId) providerAvailable = await getProviderAvailableDocuments(key, metadata.companyId);
-      } catch { /* Balance stays unavailable; the API is the source of truth. */ }
-    }
-    const balance = await getInvoiceDocumentBalance(c.env, auth.user.orgId, plan, providerAvailable);
-    return json({
-      available: plan === "growth" || plan === "business",
-      connected: Boolean(settings?.enabled),
-      ...balance,
-      packs: Object.entries(INVOICE_DOCUMENT_PACKS).map(([id, pack]) => ({
-        id, ...pack, configured: Boolean(resolveInvoiceDocumentProductId(c.env, id as InvoiceDocumentPackId)),
-      })),
-    });
-  });
-
-  app.post("/v1/admin/billing/invoice-documents/checkout", async (c) => {
-    const auth = await requireUser(c.req.raw, c.env);
-    if ("response" in auth) return auth.response;
-    const org = await c.env.DB.prepare("SELECT plan_slug FROM orgs WHERE id = ?")
-      .bind(auth.user.orgId).first<{ plan_slug: string }>();
-    if (org?.plan_slug !== "growth" && org?.plan_slug !== "business") return apiError("invoice_documents_requires_growth", 403);
-    const settings = await c.env.DB.prepare(
-      "SELECT enabled FROM org_jcflow_settings WHERE org_id=?",
-    ).bind(auth.user.orgId).first<{ enabled: number }>();
-    if (settings?.enabled !== 1) return apiError("invoice_api_required", 409);
-    const body = await c.req.json().catch(() => null) as { pack?: string } | null;
-    const packId = body?.pack as InvoiceDocumentPackId | undefined;
-    if (!packId || !(packId in INVOICE_DOCUMENT_PACKS)) return apiError("invalid_body", 400);
-    const productId = resolveInvoiceDocumentProductId(c.env, packId);
-    if (!productId) return apiError("invoice_document_checkout_not_configured", 503);
-    const reference = `DOC-${randomId().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
-    let checkout;
-    try {
-      checkout = await createCreemCheckout(c.env, {
-        productId, requestId: reference,
-        successUrl: checkoutSuccessUrl(c.env, `/billing/success?ref=${encodeURIComponent(reference)}`),
-        customerEmail: auth.user.email,
-      });
-    } catch (error) {
-      console.error("desk_invoice_document_checkout_failed", error);
-      return apiError("checkout_unavailable", 503);
-    }
-    await c.env.DB.prepare(
-      `INSERT INTO pending_payments (id, org_id, creem_checkout_id, plan_slug, reference, payment_kind, invoice_pack)
-       VALUES (?, ?, ?, ?, ?, 'invoice_documents', ?)`,
-    ).bind(randomId(), auth.user.orgId, checkout.id, org.plan_slug, reference, packId).run();
-    return json({ checkoutId: checkout.id, url: checkout.checkout_url, reference });
-  });
-
   app.post("/v1/admin/billing/wallet/checkout", async (c) => {
     const auth = await requireUser(c.req.raw, c.env);
     if ("response" in auth) return auth.response;
@@ -590,7 +516,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
 
     let payment = await c.env.DB.prepare(
       `SELECT id, org_id, creem_checkout_id, plan_slug, status, reference,
-              payment_kind, wallet_pack, invoice_pack
+              payment_kind, wallet_pack
        FROM pending_payments
        WHERE reference = ? AND org_id = ?`,
     )
@@ -604,7 +530,7 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
         await syncPaidCheckoutToPending(c.env, payment);
         payment = await c.env.DB.prepare(
           `SELECT id, org_id, creem_checkout_id, plan_slug, status, reference,
-                  payment_kind, wallet_pack, invoice_pack
+                  payment_kind, wallet_pack
            FROM pending_payments WHERE id = ?`,
         )
           .bind(payment.id)
@@ -621,8 +547,8 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
       .first<{ status: string; plan_slug: string }>();
 
     const isWallet = payment!.payment_kind === "wallet";
-    const isInvoiceDocuments = payment!.payment_kind === "invoice_documents";
-    const paid = isWallet || isInvoiceDocuments
+    const isRemovedInvoicePack = payment!.payment_kind === "invoice_documents";
+    const paid = isWallet || isRemovedInvoicePack
       ? payment!.status === "paid"
       : org?.status === "active" || payment!.status === "paid";
 
@@ -631,7 +557,6 @@ export function registerAdminRoutes(app: Hono<AppEnv>): void {
       status: paid ? "paid" : payment!.status,
       payment_kind: payment!.payment_kind,
       wallet_pack: payment!.wallet_pack,
-      invoice_pack: payment!.invoice_pack,
       org_status: org?.status ?? "unknown",
       plan_slug: org?.plan_slug ?? payment!.plan_slug,
     });

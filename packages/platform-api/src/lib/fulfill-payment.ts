@@ -6,14 +6,11 @@ import {
 } from "@chatbot/domain";
 import type { Env } from "../types";
 import {
-  invoiceDocumentPackFromProductId,
   getCreemCheckout,
   isCreemCheckoutPaid,
   walletPackFromCreemProductId,
-  type InvoiceDocumentPackId,
 } from "./creem";
 import { creditWallet } from "./wallet";
-import { grantPurchasedInvoiceDocuments } from "./invoice-documents";
 
 export type PendingPaymentRow = {
   id: string;
@@ -24,7 +21,6 @@ export type PendingPaymentRow = {
   reference: string | null;
   payment_kind: string;
   wallet_pack: string | null;
-  invoice_pack: string | null;
 };
 
 export async function fulfillPendingPayment(
@@ -37,6 +33,12 @@ export async function fulfillPendingPayment(
       kind: payment.payment_kind === "wallet" ? "wallet" : payment.payment_kind === "invoice_documents" ? "invoice_documents" : "subscription",
       done: true,
     };
+  }
+
+  // Legacy package checkouts are intentionally not granted after the feature
+  // removal. Their payment rows remain available for audit.
+  if (payment.payment_kind === "invoice_documents") {
+    return { kind: "invoice_documents", done: false };
   }
 
   const cid = checkoutId?.trim() || payment.creem_checkout_id;
@@ -55,18 +57,6 @@ export async function fulfillPendingPayment(
     return { kind: "wallet", done: true };
   }
 
-  if (payment.payment_kind === "invoice_documents") {
-    const pack = payment.invoice_pack as InvoiceDocumentPackId | null;
-    if (!pack) return { kind: "invoice_documents", done: false };
-    await grantPurchasedInvoiceDocuments(env, {
-      orgId: payment.org_id,
-      packId: pack,
-      reference: payment.reference ?? payment.creem_checkout_id,
-      checkoutId: cid,
-    });
-    return { kind: "invoice_documents", done: true };
-  }
-
   await applySubscriptionPayment(env, {
     orgId: payment.org_id,
     planSlug: planFromSlug(payment.plan_slug),
@@ -82,6 +72,7 @@ export async function syncPaidCheckoutToPending(
   payment: PendingPaymentRow,
 ): Promise<boolean> {
   if (payment.status === "paid") return true;
+  if (payment.payment_kind === "invoice_documents") return false;
   const checkout = await getCreemCheckout(env, payment.creem_checkout_id);
   if (!checkout || !isCreemCheckoutPaid(checkout)) return false;
 
@@ -90,12 +81,6 @@ export async function syncPaidCheckoutToPending(
     const pack = walletPackFromCreemProductId(env, productId)!;
     if (payment.payment_kind !== "wallet") {
       payment = { ...payment, payment_kind: "wallet", wallet_pack: pack };
-    }
-  }
-  if (productId && invoiceDocumentPackFromProductId(env, productId)) {
-    const pack = invoiceDocumentPackFromProductId(env, productId)!;
-    if (payment.payment_kind !== "invoice_documents") {
-      payment = { ...payment, payment_kind: "invoice_documents", invoice_pack: pack };
     }
   }
 

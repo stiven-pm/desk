@@ -14,22 +14,9 @@ type Me = {
   seats: { used: number; max: number };
 };
 
-type InvoiceDocuments = {
-  available: boolean;
-  connected: boolean;
-  included: number;
-  purchased: number;
-  deskRemaining: number;
-  providerAvailable: number | null;
-  availableToIssue: number | null;
-  period: string;
-  packs: Array<{ id: string; documents: number; priceUsd: number; configured: boolean }>;
-};
-
 export default function BillingPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [invoiceDocuments, setInvoiceDocuments] = useState<InvoiceDocuments | null>(null);
   const [planPreview, setPlanPreview] = useState<{
     targetPlan: PlanSlug;
     isDowngrade: boolean;
@@ -52,9 +39,6 @@ export default function BillingPage() {
     api<Me>("/v1/admin/me", { token })
       .then(setMe)
       .catch(() => setError("No pudimos cargar facturación."));
-    api<InvoiceDocuments>("/v1/admin/billing/invoice-documents", { token })
-      .then(setInvoiceDocuments)
-      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -89,21 +73,6 @@ export default function BillingPage() {
       await upgrade(plan);
     } catch {
       setError("No pudimos validar el cambio de plan.");
-    }
-  }
-
-  async function buyInvoiceDocuments(pack: string) {
-    setError(null);
-    const token = localStorage.getItem("token");
-    if (!token) return;
-    try {
-      const checkout = await api<{ url?: string }>("/v1/admin/billing/invoice-documents/checkout", {
-        method: "POST", token, body: JSON.stringify({ pack }),
-      });
-      if (checkout.url) window.location.assign(checkout.url);
-      else setError("No se pudo abrir el pago del paquete.");
-    } catch {
-      setError("No se pudo iniciar la compra. Revisa que la facturación electrónica esté conectada.");
     }
   }
 
@@ -147,41 +116,6 @@ export default function BillingPage() {
       </section>
 
       <div className="space-y-6">
-      {invoiceDocuments?.available && (
-        <section className="surface-card space-y-4 p-5">
-          <div>
-            <h2 className="font-medium">Documentos de facturación</h2>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              El plan incluye {invoiceDocuments.included.toLocaleString("es")} documentos este mes. Los paquetes comprados se suman al saldo.
-            </p>
-          </div>
-          <dl className="grid gap-2 text-xs sm:grid-cols-2">
-            <div><dt className="text-[var(--muted)]">Incluidos este mes</dt><dd>{invoiceDocuments.included.toLocaleString("es")}</dd></div>
-            <div><dt className="text-[var(--muted)]">Paquetes comprados disponibles</dt><dd>{invoiceDocuments.purchased.toLocaleString("es")}</dd></div>
-            <div><dt className="text-[var(--muted)]">Saldo de Desk</dt><dd>{invoiceDocuments.deskRemaining.toLocaleString("es")}</dd></div>
-            <div><dt className="text-[var(--muted)]">Disponibles para emitir</dt><dd>{invoiceDocuments.availableToIssue == null ? "No disponible; revisa la conexión" : invoiceDocuments.availableToIssue.toLocaleString("es")}</dd></div>
-          </dl>
-          {!invoiceDocuments.connected && <p className="text-xs text-amber-800">Conecta la API de facturación en Configuración para consultar el saldo y emitir.</p>}
-          <div>
-            <h3 className="mb-2 text-sm font-medium">Comprar documentos adicionales</h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {invoiceDocuments.packs.map((pack) => (
-                <button
-                  key={pack.id}
-                  type="button"
-                  disabled={!invoiceDocuments.connected || !pack.configured}
-                  className="flex items-center justify-between rounded-md border border-[var(--border)] px-3 py-2 text-left text-xs disabled:opacity-40"
-                  onClick={() => void buyInvoiceDocuments(pack.id)}
-                >
-                  <span>{pack.documents.toLocaleString("es")} documentos</span>
-                  <span>${pack.priceUsd} USD</span>
-                </button>
-              ))}
-            </div>
-            {invoiceDocuments.packs.some((pack) => !pack.configured) && <p className="mt-2 text-xs text-[var(--muted)]">Los paquetes se habilitarán al terminar la configuración de pago.</p>}
-          </div>
-        </section>
-      )}
       <section className="surface-card p-5">
         <h2 className="font-medium">Cambiar plan</h2>
         <p className="mt-1 text-xs text-[var(--muted)]">

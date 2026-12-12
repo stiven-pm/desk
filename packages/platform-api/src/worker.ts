@@ -102,11 +102,6 @@ export default {
       }
     }
     if (event.cron === "0 * * * *") {
-      const { syncJcflowPendingInvoices } = await import("./lib/jcflow-invoice");
-      const jcflowUpdated = await syncJcflowPendingInvoices(env);
-      if (jcflowUpdated > 0) {
-        console.log(JSON.stringify({ event: "jcflow_invoice_status_synced", count: jcflowUpdated }));
-      }
       const shellJobs = await processEnterpriseShellQueue(env);
       if (shellJobs > 0) {
         console.log(JSON.stringify({ event: "enterprise_shell_ready", count: shellJobs }));

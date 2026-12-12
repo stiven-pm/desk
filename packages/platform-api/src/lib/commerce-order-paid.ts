@@ -2,7 +2,6 @@ import type { Env } from "../types";
 import { randomId } from "./http";
 import { notifyOwnersOrderPaid } from "./commerce-order-notify";
 import { notifyCustomerPaymentResultInConversation } from "./commerce-payment-customer-notify";
-import { issueJcflowInvoiceForPaidOrder } from "./jcflow-invoice";
 import {
   clearStockReservationsForConversation,
   decrementStockForOrderLines,
@@ -33,7 +32,6 @@ export async function fulfillCommerceOrderPaid(
   meta: { source: string; reference?: string; provider?: string; eventId?: string },
 ): Promise<{ ok: true; already: boolean } | { ok: false; code: string }> {
   if (order.status === "paid") {
-    await issueJcflowInvoiceForPaidOrder(env, orgId, order.id);
     return { ok: true, already: true };
   }
   if (!["awaiting_payment", "pending_verification"].includes(order.status)) {
@@ -68,8 +66,6 @@ export async function fulfillCommerceOrderPaid(
       }),
     ),
   ]);
-
-  await issueJcflowInvoiceForPaidOrder(env, orgId, order.id);
 
   const paidLines = parseOrderLines(order.lines_json);
   if (paidLines.length) {

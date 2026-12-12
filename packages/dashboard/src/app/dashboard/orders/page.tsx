@@ -35,14 +35,6 @@ type Order = {
   fulfillment_json: string | null;
   lines_json: string | null;
   ops_log_json: string | null;
-  invoice_status?: "processing" | "submitted" | "failed" | null;
-  jcflow_document_id?: string | null;
-  invoice_prefix?: string | null;
-  invoice_number?: string | null;
-  invoice_qr_url?: string | null;
-  invoice_dian_status?: string | null;
-  invoice_cufe?: string | null;
-  invoice_error?: string | null;
   created_at: string;
 };
 
@@ -124,7 +116,6 @@ export default function OrdersPage() {
   const [editPhone, setEditPhone] = useState("");
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
   const [noteTargetId, setNoteTargetId] = useState<string | null>(null);
-  const [retryingInvoice, setRetryingInvoice] = useState(false);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -169,21 +160,6 @@ export default function OrdersPage() {
     },
     [load],
   );
-
-  async function retryInvoice(orderId: string) {
-    setRetryingInvoice(true);
-    setError(null);
-    try {
-      await api(`/v1/admin/sales-orders/${encodeURIComponent(orderId)}/jcflow/retry`, {
-        method: "POST",
-      });
-      await load();
-    } catch {
-      setError("No se pudo reintentar la factura. Revisa la configuración de facturación y los datos del comprador.");
-    } finally {
-      setRetryingInvoice(false);
-    }
-  }
 
   useEffect(() => {
     void api<{ org?: { timezone?: string } }>("/v1/admin/account")
@@ -380,27 +356,6 @@ export default function OrdersPage() {
               {formatOrderStatus(selected.status)} ·{" "}
               {formatOrgDateTime(selected.created_at, orgTimezone)}
             </p>
-            {selected.invoice_status ? (
-              <div className="mt-4 rounded-md border border-[var(--border)] p-3 text-sm">
-                <p className="font-medium">Factura electrónica</p>
-                <p className="mt-1 text-xs text-[var(--muted)]">
-                  {selected.invoice_status === "submitted" ? "Enviada al servicio de facturación" :
-                    selected.invoice_status === "processing" ? "En proceso" : "Error de emisión"}
-                  {selected.jcflow_document_id ? ` · Documento ${selected.jcflow_document_id}` : ""}
-                </p>
-                {selected.invoice_prefix || selected.invoice_number ? <p className="mt-1 text-xs">Numeración: {selected.invoice_prefix ?? ""}{selected.invoice_number ?? ""}</p> : null}
-                {selected.invoice_dian_status ? <p className="mt-1 text-xs text-[var(--muted)]">Estado DIAN: {selected.invoice_dian_status}</p> : null}
-                {selected.invoice_cufe ? <p className="mt-1 break-all text-[10px]">CUFE: {selected.invoice_cufe}</p> : null}
-                {selected.invoice_qr_url ? <a className="mt-1 block text-xs underline" href={selected.invoice_qr_url} target="_blank" rel="noreferrer">Consultar QR DIAN</a> : null}
-                {selected.invoice_error ? <p className="mt-1 text-xs text-red-700">{selected.invoice_error}</p> : null}
-                {selected.invoice_status === "failed" && selected.status === "paid" ? (
-                  <button type="button" disabled={retryingInvoice} onClick={() => void retryInvoice(selected.id)}
-                    className="mt-3 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs disabled:opacity-50">
-                    {retryingInvoice ? "Reintentando…" : "Reintentar emisión"}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
             {formatLines(selected.lines_json) ? (
               <p className="mt-3 text-xs text-[var(--muted)]">
                 {formatLines(selected.lines_json)}

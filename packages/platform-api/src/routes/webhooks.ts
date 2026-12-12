@@ -81,7 +81,7 @@ export function registerWebhookRoutes(app: Hono<AppEnv>): void {
     if (requestId) {
       const payment = await c.env.DB.prepare(
         `SELECT id, org_id, creem_checkout_id, plan_slug, status, reference,
-                payment_kind, wallet_pack, invoice_pack
+                payment_kind, wallet_pack
          FROM pending_payments WHERE reference = ?`,
       )
         .bind(requestId)
@@ -90,6 +90,9 @@ export function registerWebhookRoutes(app: Hono<AppEnv>): void {
       if (payment) {
         if (payment.status === "paid") {
           return json({ received: true, action: "already_processed" });
+        }
+        if (payment.payment_kind === "invoice_documents") {
+          return json({ received: true, ignored: "feature_removed" });
         }
         const r = await fulfillPendingPayment(c.env, payment, checkoutId);
         return json({

@@ -53,7 +53,7 @@ export const PLAN_MARKETING: PlanMarketing[] = [
       `Hasta ${PLAN_LIMITS.starter.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.starter.logRetentionDays} días`,
     ],
-    overageNote: "La facturación electrónica está disponible desde Growth.",
+    overageNote: "Sin cobros variables por mensajes ni consumo de IA.",
   },
   {
     slug: "growth",
@@ -68,11 +68,10 @@ export const PLAN_MARKETING: PlanMarketing[] = [
       "Conecta tu propia IA: Gemini, Claude, OpenAI o API compatible",
       "Conecta el WhatsApp de tu negocio",
       seatHighlight("growth"),
-      `${PLAN_LIMITS.growth.monthlyInvoiceDocuments} facturas electrónicas al mes incluidas`,
       `Hasta ${PLAN_LIMITS.growth.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.growth.logRetentionDays} días`,
     ],
-    overageNote: "Puedes comprar paquetes adicionales de facturas electrónicas.",
+    overageNote: "Sin cobros variables por mensajes ni consumo de IA.",
   },
   {
     slug: "business",
@@ -87,11 +86,10 @@ export const PLAN_MARKETING: PlanMarketing[] = [
       "Conecta tu propia IA: Gemini, Claude, OpenAI o API compatible",
       "Conecta el WhatsApp de tu negocio",
       seatHighlight("business"),
-      `${PLAN_LIMITS.business.monthlyInvoiceDocuments} facturas electrónicas al mes incluidas`,
       `Hasta ${PLAN_LIMITS.business.maxRagSources} documentos para entrenar la IA`,
       `Historial de ${PLAN_LIMITS.business.logRetentionDays} días`,
     ],
-    overageNote: "Puedes comprar paquetes adicionales de facturas electrónicas.",
+    overageNote: "Sin cobros variables por mensajes ni consumo de IA.",
   },
 ];
 

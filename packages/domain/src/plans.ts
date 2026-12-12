@@ -8,8 +8,6 @@ export interface PlanLimits {
   monthlyAiCredits: number;
   /** 0 means unlimited. */
   monthlyMessages: number;
-  /** Facturas electrónicas incluidas por periodo. Cupo solo para Growth/Business. */
-  monthlyInvoiceDocuments: number;
   /** Included panel users (owner counts toward the limit). */
   maxSeats: number;
   maxRagSources: number;
@@ -33,7 +31,6 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
     slug: "trial",
     monthlyAiCredits: 0,
     monthlyMessages: 0,
-    monthlyInvoiceDocuments: 0,
     maxSeats: 1,
     maxRagSources: 5,
     maxOriginsPerBot: 1,
@@ -49,7 +46,6 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
     slug: "starter",
     monthlyAiCredits: 0,
     monthlyMessages: 0,
-    monthlyInvoiceDocuments: 0,
     maxSeats: 3,
     maxRagSources: 20,
     maxOriginsPerBot: 3,
@@ -65,7 +61,6 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
     slug: "growth",
     monthlyAiCredits: 0,
     monthlyMessages: 0,
-    monthlyInvoiceDocuments: 100,
     maxSeats: 10,
     maxRagSources: 40,
     maxOriginsPerBot: 0,
@@ -81,7 +76,6 @@ export const PLAN_LIMITS: Record<PlanSlug, PlanLimits> = {
     slug: "business",
     monthlyAiCredits: 0,
     monthlyMessages: 0,
-    monthlyInvoiceDocuments: 500,
     maxSeats: 35,
     maxRagSources: 120,
     maxOriginsPerBot: 0,

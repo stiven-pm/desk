@@ -7,12 +7,12 @@ Producto **chat web + tienda hosted + bandeja**. Copy público: `packages/domain
 | Plan | Precio de referencia actual | Mensajes | IA |
 |------|--------|--------------|----|
 | Starter | **19** | Ilimitados | Cuenta del cliente |
-| Growth | **49** | Ilimitados | Cuenta del cliente; JCFlow disponible |
-| Business | **99** | Ilimitados | Cuenta del cliente; JCFlow disponible |
+| Growth | **49** | Ilimitados | Cuenta del cliente |
+| Business | **99** | Ilimitados | Cuenta del cliente |
 
-Incluye infraestructura Desk y límites de puestos/bots/RAG en `plans.ts`. El cliente conecta y paga directamente su proveedor de IA y WhatsApp. JCFlow se reserva para Growth y Business; cupos y paquetes de documentos aún no tienen precio aprobado.
+Incluye infraestructura Desk y límites de puestos/bots/RAG en `plans.ts`. El cliente conecta y paga directamente su proveedor de IA y WhatsApp. Desk no ofrece emisión ni venta de documentos fiscales.
 
-Los importes $19/$49/$99 son los precios que figuran hoy en el código de marketing, no un cambio de checkout. Si se bajan, actualizar Creem antes de anunciarlo. No se ha fijado tarifa de documentos JCFlow.
+Los importes $19/$49/$99 son los precios que figuran hoy en el código de marketing, no un cambio de checkout. Si se bajan, actualizar Creem antes de anunciarlo.
 
 ## Economía y venta
 

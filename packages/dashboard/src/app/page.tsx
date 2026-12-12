@@ -23,7 +23,7 @@ const featureCards = [
   {
     icon: "↗",
     title: "De la conversación a la venta",
-    body: "Conecta productos, pedidos y tus sistemas. Puedes activar facturación electrónica desde la configuración.",
+    body: "Conecta productos, pedidos y tus sistemas para atender clientes y operar tu negocio desde Desk.",
     href: "/plataforma",
     shapeClass: "mini-shape ringmini",
   },

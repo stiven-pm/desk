@@ -486,15 +486,7 @@ export class CommerceService {
     type: CommerceBuyerType = "natural_person",
   ): Promise<(keyof CommerceBuyer)[]> {
     const manifest = await this.loadManifest();
-    const fields = buyerFieldsForType(type, manifest) as (keyof CommerceBuyer)[];
-    const invoice = this.deps.db
-      ? await this.deps.db.prepare(
-          `SELECT enabled FROM org_jcflow_settings WHERE org_id = ?`,
-        ).bind(this.deps.orgId).first<{ enabled: number }>()
-      : null;
-    return invoice?.enabled === 1 && !fields.includes("email")
-      ? [...fields, "email"]
-      : fields;
+    return buyerFieldsForType(type, manifest) as (keyof CommerceBuyer)[];
   }
 
   private async conversationIdsForCheckout(): Promise<string[]> {
@@ -715,12 +707,6 @@ export class CommerceService {
     const valid = this.validateBuyer(buyer, manifest);
     if (!valid.ok) {
       return { ok: false, code: "buyer_incomplete", missing: valid.missing };
-    }
-    const invoiceSettings = await this.deps.db?.prepare(
-      `SELECT enabled FROM org_jcflow_settings WHERE org_id = ?`,
-    ).bind(this.deps.orgId).first<{ enabled: number }>();
-    if (invoiceSettings?.enabled === 1 && !buyer.email?.trim()) {
-      return { ok: false, code: "buyer_incomplete", missing: ["email"] };
     }
     if (!this.hasBuyerConsent()) {
       return { ok: false, code: "buyer_consent_required" };

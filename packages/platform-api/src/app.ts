@@ -27,7 +27,6 @@ import { registerAdminAccountRoutes } from "./routes/admin-account";
 import { registerAdminWebRoutes } from "./routes/admin-web";
 import { registerAdminWhatsAppRoutes } from "./routes/admin-whatsapp";
 import { registerAdminAiSettingsRoutes } from "./routes/admin-ai-settings";
-import { registerAdminJcflowSettingsRoutes } from "./routes/admin-jcflow-settings";
 import { json } from "./lib/http";
 import { activeSubscriptionMiddleware } from "./middleware/active-subscription";
 import { opsApiTelemetryMiddleware } from "./middleware/ops-api-telemetry";
@@ -55,7 +54,6 @@ export function createApp(): Hono<AppEnv> {
   registerAdminWebRoutes(app);
   registerAdminWhatsAppRoutes(app);
   registerAdminAiSettingsRoutes(app);
-  registerAdminJcflowSettingsRoutes(app);
   registerAdminAccountRoutes(app);
   registerAdminIntegrationRoutes(app);
   registerAdminCommerceRoutes(app);

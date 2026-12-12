@@ -21,7 +21,6 @@ import {
   paymentWebhookUrls,
 } from "../lib/commerce-webhook-token";
 import { reconcilePublicOrderPayment } from "../lib/commerce-public-order-reconcile";
-import { issueJcflowInvoiceForPaidOrder } from "../lib/jcflow-invoice";
 import { isNativeInventoryEnabled } from "../lib/native-inventory";
 import { validateMagicCatalogToken } from "../lib/magic-catalog-token";
 import {
@@ -579,15 +578,7 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
 
     let sql = `SELECT id, public_ref, status, currency, subtotal_cents, summary, buyer_json,
                       fulfillment_json, lines_json, conversation_id,
-                      payment_evidence_meta_json, ops_log_json, created_at, updated_at,
-                      (SELECT status FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_status,
-                      (SELECT jcflow_document_id FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS jcflow_document_id,
-                      (SELECT document_prefix FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_prefix,
-                      (SELECT document_number FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_number,
-                      (SELECT qr_url FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_qr_url,
-                      (SELECT dian_status FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_dian_status,
-                      (SELECT cufe FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_cufe,
-                      (SELECT error FROM jcflow_sales_invoices i WHERE i.sales_order_id = sales_orders.id) AS invoice_error
+                      payment_evidence_meta_json, ops_log_json, created_at, updated_at
                FROM sales_orders
                WHERE org_id = ?
                  AND status IN ('paid', 'pending_fulfillment', 'fulfilled', 'cancelled')`;
@@ -613,22 +604,6 @@ export function registerAdminCommerceRoutes(app: Hono<AppEnv>): void {
 
     const rows = await c.env.DB.prepare(sql).bind(...binds).all();
     return json({ orders: rows.results ?? [] });
-  });
-
-  app.post("/v1/admin/sales-orders/:id/jcflow/retry", async (c) => {
-    const auth = await requireAdminRole(c.req.raw, c.env, ["owner", "admin"]);
-    if ("response" in auth) return auth.response;
-    const orderId = c.req.param("id").trim();
-    const order = await c.env.DB.prepare(
-      `SELECT status FROM sales_orders WHERE id = ? AND org_id = ?`,
-    ).bind(orderId, auth.user.orgId!).first<{ status: string }>();
-    if (!order) return apiError("not_found", 404);
-    if (order.status !== "paid") return apiError("sale_not_paid", 409);
-    await issueJcflowInvoiceForPaidOrder(c.env, auth.user.orgId!, orderId, { retryProcessing: true });
-    const invoice = await c.env.DB.prepare(
-      `SELECT status, jcflow_document_id, document_prefix, document_number, qr_url, dian_status, cufe, error FROM jcflow_sales_invoices WHERE sales_order_id = ?`,
-    ).bind(orderId).first();
-    return json({ invoice: invoice ?? null });
   });
 
   app.patch("/v1/admin/sales-orders/:id", async (c) => {
